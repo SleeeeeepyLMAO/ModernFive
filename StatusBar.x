@@ -13,7 +13,8 @@
     return %c(UIStatusBar_Modern) ?: %orig;
 }
 + (void)_setImplementationClass:(Class)cls {
-    %orig(%c(UIStatusBar_Modern) ?: cls);
+    Class modern = %c(UIStatusBar_Modern);
+    %orig(modern ?: cls);
 }
 %end
 
