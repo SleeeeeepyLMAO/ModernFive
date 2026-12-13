@@ -1,0 +1,205 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>entry</key>
+	<dict>
+		<key>cell</key>
+		<string>PSLinkCell</string>
+		<key>label</key>
+		<string>ModernFive</string>
+	</dict>
+	<key>title</key>
+	<string>ModernFive</string>
+	<key>items</key>
+	<array>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>footerText</key>
+			<string>Turns everything below on or off at once.</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>Enabled</string>
+			<key>key</key>
+			<string>enabled</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.sleeeeeepylmao.modernfive</string>
+			<key>PostNotification</key>
+			<string>com.sleeeeeepylmao.modernfive/prefs</string>
+		</dict>
+
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>Look</string>
+			<key>footerText</key>
+			<string>The status bar applies after you reopen an app (respring for the home screen). Everything else applies right away.</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>Home Bar</string>
+			<key>key</key>
+			<string>homeBar</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.sleeeeeepylmao.modernfive</string>
+			<key>PostNotification</key>
+			<string>com.sleeeeeepylmao.modernfive/prefs</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>Rounded Screen Corners</string>
+			<key>key</key>
+			<string>roundedCorners</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.sleeeeeepylmao.modernfive</string>
+			<key>PostNotification</key>
+			<string>com.sleeeeeepylmao.modernfive/prefs</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>Modern Status Bar</string>
+			<key>key</key>
+			<string>modernStatusBar</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.sleeeeeepylmao.modernfive</string>
+			<key>PostNotification</key>
+			<string>com.sleeeeeepylmao.modernfive/prefs</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>Floating Dock</string>
+			<key>key</key>
+			<string>floatingDock</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.sleeeeeepylmao.modernfive</string>
+			<key>PostNotification</key>
+			<string>com.sleeeeeepylmao.modernfive/prefs</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>Hide Icon Labels</string>
+			<key>key</key>
+			<string>hideLabels</string>
+			<key>default</key>
+			<false/>
+			<key>defaults</key>
+			<string>com.sleeeeeepylmao.modernfive</string>
+			<key>PostNotification</key>
+			<string>com.sleeeeeepylmao.modernfive/prefs</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>Custom Icons</string>
+			<key>key</key>
+			<string>customIcons</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.sleeeeeepylmao.modernfive</string>
+			<key>PostNotification</key>
+			<string>com.sleeeeeepylmao.modernfive/prefs</string>
+		</dict>
+
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>Gestures</string>
+			<key>footerText</key>
+			<string>Swipe down from the right side of the top edge for Control Center. Swipe up from the bottom edge to go home.</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>Top-Right Control Center</string>
+			<key>key</key>
+			<string>topRightCC</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.sleeeeeepylmao.modernfive</string>
+			<key>PostNotification</key>
+			<string>com.sleeeeeepylmao.modernfive/prefs</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>Swipe Up to Go Home</string>
+			<key>key</key>
+			<string>swipeUpHome</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.sleeeeeepylmao.modernfive</string>
+			<key>PostNotification</key>
+			<string>com.sleeeeeepylmao.modernfive/prefs</string>
+		</dict>
+
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>Hotspot</string>
+			<key>footerText</key>
+			<string>Keeps Wi-Fi awake while the phone is locked so it stays on your hotspot. Uses some extra battery.</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>Keep Wi-Fi Connected</string>
+			<key>key</key>
+			<string>keepAlive</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.sleeeeeepylmao.modernfive</string>
+			<key>PostNotification</key>
+			<string>com.sleeeeeepylmao.modernfive/prefs</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>Auto-Reconnect</string>
+			<key>key</key>
+			<string>autoReconnect</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.sleeeeeepylmao.modernfive</string>
+			<key>PostNotification</key>
+			<string>com.sleeeeeepylmao.modernfive/prefs</string>
+		</dict>
+	</array>
+</dict>
+</plist>
