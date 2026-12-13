@@ -2,6 +2,9 @@ TARGET := iphone:clang:12.4:12.0
 ARCHS = arm64
 INSTALL_TARGET_PROCESSES = SpringBoard
 
+# The iOS 12.4 SDK ships old-style module maps that newer Xcode clang warns about
+ADDITIONAL_CFLAGS += -Wno-deprecated-module-dot-map
+
 include $(THEOS)/makefiles/common.mk
 
 TWEAK_NAME = ModernFive ModernFiveStatusBar
