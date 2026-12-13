@@ -4,12 +4,12 @@ A tweak that makes an iPhone 5s on iOS 12.5.7 (Freya) look and feel modern.
 
 | Feature | Where | Notes |
 |---|---|---|
-| Home bar | SpringBoard overlay | Visual pill at the bottom, shows over apps and the lock screen |
-| Swipe up from bottom = Home | SpringBoard gesture hook | Replaces the old bottom-swipe Control Center |
-| Swipe down from top-right = Control Center | SpringBoard gesture hook | Right ~38% of the top edge; the rest still opens notifications |
-| Rounded screen corners | SpringBoard overlay | 20pt radius |
+| Home bar | SpringBoard overlay window (pill-sized, ignores touches) | Shows over apps and the lock screen |
+| Swipe up from bottom = Home | SBGrabberTongue delegate (SBControlCenterController) | Replaces the old bottom-swipe Control Center |
+| Swipe down from top-right = Control Center | SBCoverSheetSystemGesturesDelegate presentGestureRecognizer | Right ~38% of the top edge; the rest still opens notifications |
+| Rounded screen corners | 4 corner-sized overlay windows (ignore touches) | 20pt radius |
 | Modern status bar | Every app | Apple's own iPhone X status bar; needs app relaunch / respring |
-| Floating dock | SBDockView | Inset, rounded dock background |
+| Floating dock | SBDockView | Inset, rounded, lifted 22pt off the bottom so the home bar sits under it |
 | Hide icon labels | SBIconView | Off by default |
 | Custom icons | SBApplicationIcon | PNGs named `<bundle id>.png` in `/var/mobile/Library/ModernFive/Icons` |
 | Hotspot keep-alive | SpringBoard | Keeps Wi-Fi awake when locked, pings the hotspot every 20s, auto-rejoins |
@@ -41,3 +41,11 @@ folder `/docs`) and add `https://sleeeeeepylmao.github.io/<repo>/` in Cydia.
 * The status bar toggle may not reach every app (app sandbox can block reading
   settings); turning it off fully means uninstalling for now.
 * Custom icons: no icon pack is bundled yet.
+
+## Changelog
+
+* **0.1.1** – Apps could not be tapped or scrolled (the full-screen overlay window
+  swallowed touches); overlays are now pill/corner-sized and ignore hit testing.
+  Swipe up from the bottom now goes home and no longer opens Control Center.
+  Top-right swipe for Control Center fixed. Dock lifted above the home bar.
+* **0.1.0** – First draft.

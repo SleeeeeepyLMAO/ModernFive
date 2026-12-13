@@ -133,7 +133,7 @@
 			<key>label</key>
 			<string>Gestures</string>
 			<key>footerText</key>
-			<string>Swipe down from the right side of the top edge for Control Center. Swipe up from the bottom edge to go home.</string>
+			<string>Swipe down from the right side of the top edge for Control Center. With Swipe Up to Go Home on, swiping up from the bottom edge goes home and no longer opens Control Center.</string>
 		</dict>
 		<dict>
 			<key>cell</key>
