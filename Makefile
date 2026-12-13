@@ -7,15 +7,16 @@ ADDITIONAL_CFLAGS += -Wno-deprecated-module-dot-map
 
 include $(THEOS)/makefiles/common.mk
 
-TWEAK_NAME = ModernFive ModernFiveStatusBar
+TWEAK_NAME = ModernFive ModernFiveUI
 
 # SpringBoard part: home bar, top-right Control Center, rounded corners,
 # floating dock, icon labels, custom icons, hotspot keep-alive
 ModernFive_FILES = Tweak.x HotspotKeeper.m
 ModernFive_CFLAGS = -fobjc-arc -Wno-deprecated-declarations
 
-# Injected into every app: iPhone X style status bar
-ModernFiveStatusBar_FILES = StatusBar.x
-ModernFiveStatusBar_CFLAGS = -fobjc-arc
+# Injected into every app (and SpringBoard): iPhone X Mode, status bar,
+# bottom space for the home bar, iPhone X keyboard, rounded dock/app switcher
+ModernFiveUI_FILES = UI.x
+ModernFiveUI_CFLAGS = -fobjc-arc
 
 include $(THEOS_MAKE_PATH)/tweak.mk

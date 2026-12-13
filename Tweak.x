@@ -45,6 +45,8 @@
 #pragma mark - Settings
 
 static BOOL mfEnabled;
+static BOOL mfTripped;        // emergency switch / crash guard turned ModernFive off
+static BOOL mfNative;         // iPhone X Mode, as it was when SpringBoard started
 static BOOL mfHomeBar;
 static BOOL mfSwipeUpHome;
 static BOOL mfTopRightCC;
@@ -54,18 +56,33 @@ static BOOL mfHideLabels;
 static BOOL mfCustomIcons;
 static BOOL mfKeepAlive;
 static BOOL mfAutoReconnect;
+static BOOL mfEmergencySwitch;
+
+// Settings that only apply after a respring (they're read when a process starts).
+static NSString *MFRespringSignature(void) {
+    NSMutableString *s = [NSMutableString string];
+    for (NSString *k in @[@"enabled", @"safeModeTripped", @"nativeGestures", @"homeBar", @"bottomInset",
+                          @"keyboardDock", @"roundedDock", @"modernStatusBar"]) {
+        BOOL fallback = !([k isEqualToString:@"safeModeTripped"]);
+        [s appendString:MFPrefBool(k, fallback) ? @"1" : @"0"];
+    }
+    return s;
+}
+static NSString *mfLaunchSignature;
 
 static void MFLoadPrefs(void) {
-    mfEnabled       = MFPrefBool(@"enabled", YES);
+    mfTripped       = MFPrefBool(@"safeModeTripped", NO);
+    mfEnabled       = !mfTripped && MFPrefBool(@"enabled", YES);
     mfHomeBar       = mfEnabled && MFPrefBool(@"homeBar", YES);
     mfSwipeUpHome   = mfEnabled && MFPrefBool(@"swipeUpHome", YES);
     mfTopRightCC    = mfEnabled && MFPrefBool(@"topRightCC", YES);
     mfCorners       = mfEnabled && MFPrefBool(@"roundedCorners", YES);
-    mfFloatingDock  = mfEnabled && MFPrefBool(@"floatingDock", YES);
+    mfFloatingDock  = mfEnabled && MFPrefBool(@"roundedDock", YES);
     mfHideLabels    = mfEnabled && MFPrefBool(@"hideLabels", NO);
     mfCustomIcons   = mfEnabled && MFPrefBool(@"customIcons", YES);
     mfKeepAlive     = mfEnabled && MFPrefBool(@"keepAlive", YES);
     mfAutoReconnect = mfEnabled && MFPrefBool(@"autoReconnect", YES);
+    mfEmergencySwitch = MFPrefBool(@"emergencySwitch", YES); // works even while disabled
 }
 
 #pragma mark - Helpers
@@ -108,6 +125,65 @@ static void MFGoHome(void) {
         } else {
             NSLog(@"[ModernFive] can't find a way to go home");
         }
+    });
+}
+
+
+@interface FBSystemService : NSObject
++ (instancetype)sharedInstance;
+- (void)exitAndRelaunch:(BOOL)relaunch;
+@end
+
+@interface SpringBoard (MFRespring)
+- (void)_relaunchSpringBoardNow;
+@end
+
+static void MFRespring(void) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        Class fb = %c(FBSystemService);
+        FBSystemService *svc = [fb respondsToSelector:@selector(sharedInstance)] ? [fb sharedInstance] : nil;
+        if ([svc respondsToSelector:@selector(exitAndRelaunch:)]) {
+            [svc exitAndRelaunch:YES];
+            return;
+        }
+        SpringBoard *sb = (SpringBoard *)[UIApplication sharedApplication];
+        if ([sb respondsToSelector:@selector(_relaunchSpringBoardNow)]) [sb _relaunchSpringBoardNow];
+    });
+}
+
+// A plain alert shown by SpringBoard over whatever is on screen. The window
+// takes touches only while the alert is up and is thrown away afterwards.
+static UIWindow *mfAlertWindow;
+
+static void MFShowAlert(NSString *title, NSString *message, NSString *actionTitle, void (^action)(void)) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (mfAlertWindow) return; // one at a time
+        UIWindow *w = [[UIWindow alloc] initWithFrame:[UIScreen mainScreen].bounds];
+        w.windowLevel = UIWindowLevelAlert + 50;
+        w.backgroundColor = [UIColor clearColor];
+        if ([w respondsToSelector:@selector(_setSecure:)]) [w _setSecure:YES];
+        UIViewController *root = [UIViewController new];
+        root.view.backgroundColor = [UIColor clearColor];
+        w.rootViewController = root;
+        mfAlertWindow = w;
+        [w makeKeyAndVisible];
+
+        void (^close)(void) = ^{
+            mfAlertWindow.hidden = YES;
+            mfAlertWindow = nil;
+        };
+        UIAlertController *ac = [UIAlertController alertControllerWithTitle:title message:message
+                                                             preferredStyle:UIAlertControllerStyleAlert];
+        if (action) {
+            [ac addAction:[UIAlertAction actionWithTitle:@"Later" style:UIAlertActionStyleCancel
+                                                 handler:^(UIAlertAction *a) { close(); }]];
+            [ac addAction:[UIAlertAction actionWithTitle:actionTitle style:UIAlertActionStyleDefault
+                                                 handler:^(UIAlertAction *a) { close(); action(); }]];
+        } else {
+            [ac addAction:[UIAlertAction actionWithTitle:actionTitle ?: @"OK" style:UIAlertActionStyleCancel
+                                                 handler:^(UIAlertAction *a) { close(); }]];
+        }
+        [root presentViewController:ac animated:YES completion:nil];
     });
 }
 
@@ -209,7 +285,7 @@ static void MFUpdateOverlay(void) {
     }
 
     for (MFPassthroughWindow *w in mfCornerWindows) w.hidden = !mfCorners;
-    mfHomeBarWindow.hidden = !mfHomeBar;
+    mfHomeBarWindow.hidden = !(mfHomeBar && !mfNative);
 }
 
 #pragma mark - SpringBoard launch
@@ -219,6 +295,13 @@ static void MFUpdateOverlay(void) {
     %orig;
     MFUpdateOverlay();
     MFKeepAliveConfigure(mfKeepAlive, mfAutoReconnect);
+    if (mfTripped) {
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(4 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            MFShowAlert(@"ModernFive is off",
+                        @"It was switched off by the emergency volume buttons or because SpringBoard kept restarting. Turn \"Emergency Off\" off in Settings → ModernFive to use it again.",
+                        @"OK", nil);
+        });
+    }
 }
 %end
 
@@ -383,7 +466,124 @@ static UIImage *MFCustomIcon(NSString *bundleID, UIImage *original) {
 %end
 %end
 
+#pragma mark - Physical buttons in iPhone X Mode
+// iPhone X Mode tells iOS there's no home button. These hooks build the real
+// button handlers the 5s way anyway (type 1 = home button), so the Home button,
+// Touch ID unlock, Home+Power screenshots and Siri keep working. The selectors
+// (including Apple's "initWitHomeButtonType:" typo) are from the iOS 12.0 headers.
+
+%group OriginalButtons
+%hook SBHomeHardwareButtonActions
+- (id)initWitHomeButtonType:(long long)type {
+    return %orig(1);
+}
+%end
+
+%hook SBLockHardwareButtonActions
+- (id)initWithHomeButtonType:(long long)type proximitySensorManager:(id)psm {
+    return %orig(1, psm);
+}
+%end
+
+%hook SBHomeHardwareButton
+- (id)initWithScreenshotGestureRecognizer:(id)ss homeButtonType:(long long)type buttonActions:(id)actions gestureRecognizerConfiguration:(id)config {
+    return %orig(ss, 1, actions, config);
+}
+- (id)initWithScreenshotGestureRecognizer:(id)ss homeButtonType:(long long)type {
+    return %orig(ss, 1);
+}
+%end
+
+%hook SBLockHardwareButton
+- (id)initWithScreenshotGestureRecognizer:(id)ss shutdownGestureRecognizer:(id)sd proximitySensorManager:(id)psm homeHardwareButton:(id)home volumeHardwareButton:(id)vol buttonActions:(id)actions homeButtonType:(long long)type createGestures:(BOOL)create {
+    return %orig(ss, sd, psm, home, vol, actions, 1, create);
+}
+- (id)initWithScreenshotGestureRecognizer:(id)ss shutdownGestureRecognizer:(id)sd proximitySensorManager:(id)psm homeHardwareButton:(id)home volumeHardwareButton:(id)vol homeButtonType:(long long)type {
+    return %orig(ss, sd, psm, home, vol, 1);
+}
+%end
+
+%hook SBVolumeHardwareButton
+- (id)initWithScreenshotGestureRecognizer:(id)ss shutdownGestureRecognizer:(id)sd homeButtonType:(long long)type {
+    return %orig(ss, sd, 1);
+}
+%end
+%end
+
+#pragma mark - Emergency off switch (volume buttons, no app needed)
+// Press Volume Up, Down, Up, Down, Up, Down within 4 seconds: ModernFive turns
+// itself off everywhere and resprings. Turn it back on in Settings → ModernFive.
+
+static NSInteger mfLastDirection;          // +1 up, -1 down, 0 none
+static NSInteger mfDirectionChanges;
+static CFAbsoluteTime mfSequenceStart;
+
+static void MFTripEmergency(NSString *why) {
+    NSLog(@"[ModernFive] emergency off: %@", why);
+    MFPrefSetBool(@"safeModeTripped", YES);
+    MFRespring();
+}
+
+static void MFVolumePressed(NSInteger direction) {
+    if (!mfEmergencySwitch || mfTripped) return;
+    CFAbsoluteTime now = CFAbsoluteTimeGetCurrent();
+    if (now - mfSequenceStart > 4.0) {        // start a new sequence
+        mfSequenceStart = now;
+        mfDirectionChanges = 0;
+        mfLastDirection = 0;
+    }
+    if (direction == mfLastDirection) return; // same button again (or its key-up)
+    mfLastDirection = direction;
+    if (++mfDirectionChanges >= 6) {
+        mfDirectionChanges = 0;
+        MFTripEmergency(@"volume up/down x3");
+    }
+}
+
+%group EmergencySwitch
+%hook SBVolumeHardwareButton
+- (void)volumeIncreasePress:(id)press {
+    MFVolumePressed(+1);
+    %orig;
+}
+- (void)volumeDecreasePress:(id)press {
+    MFVolumePressed(-1);
+    %orig;
+}
+%end
+%end
+
+#pragma mark - Crash-loop guard
+// If SpringBoard starts 3 times within 3 minutes, assume ModernFive is the
+// problem and turn it off before installing any hook.
+
+#define MF_GUARD_PATH @"/var/mobile/Library/ModernFive/launches.plist"
+
+static BOOL MFCrashGuardTripped(void) {
+    NSFileManager *fm = [NSFileManager defaultManager];
+    [fm createDirectoryAtPath:[MF_GUARD_PATH stringByDeletingLastPathComponent]
+  withIntermediateDirectories:YES attributes:nil error:nil];
+    NSArray *old = [NSArray arrayWithContentsOfFile:MF_GUARD_PATH] ?: @[];
+    NSDate *now = [NSDate date];
+    NSMutableArray *recent = [NSMutableArray array];
+    for (id d in old) {
+        if ([d isKindOfClass:[NSDate class]] && [now timeIntervalSinceDate:d] < 180.0) [recent addObject:d];
+    }
+    [recent addObject:now];
+    [recent writeToFile:MF_GUARD_PATH atomically:YES];
+    return recent.count >= 3;
+}
+
+static void MFCrashGuardMarkStable(void) {
+    // After a minute of running fine, this launch no longer counts.
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(60 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        [[NSFileManager defaultManager] removeItemAtPath:MF_GUARD_PATH error:nil];
+    });
+}
+
 #pragma mark - Live settings changes
+
+static NSString *mfLastAskedSignature;
 
 static void MFPrefsChanged(CFNotificationCenterRef center, void *observer, CFStringRef name,
                            const void *object, CFDictionaryRef userInfo) {
@@ -391,25 +591,54 @@ static void MFPrefsChanged(CFNotificationCenterRef center, void *observer, CFStr
     dispatch_async(dispatch_get_main_queue(), ^{
         MFUpdateOverlay();
         [mfIconCache removeAllObjects];
+
+        // Some settings only apply after a respring: offer one.
+        NSString *sig = MFRespringSignature();
+        if (![sig isEqualToString:mfLaunchSignature] && ![sig isEqualToString:mfLastAskedSignature]) {
+            mfLastAskedSignature = sig;
+            MFShowAlert(@"ModernFive",
+                        @"This change needs a respring. Apps that are already open pick it up after you close and reopen them.",
+                        @"Respring", ^{ MFRespring(); });
+        }
     });
     MFKeepAliveConfigure(mfKeepAlive, mfAutoReconnect);
 }
 
 %ctor {
     @autoreleasepool {
+        BOOL guardTripped = MFCrashGuardTripped();
+        if (guardTripped && !MFPrefBool(@"safeModeTripped", NO)) {
+            MFPrefSetBool(@"safeModeTripped", YES);
+        }
+
         MFLoadPrefs();
+        mfLaunchSignature = MFRespringSignature();
+        mfNative = mfEnabled && MFPrefBool(@"nativeGestures", YES);
         mfIconCache = [NSCache new];
 
-        %init(_ungrouped);
-        if (%c(SBCoverSheetSystemGesturesDelegate)) %init(TopRightCC);
-        else NSLog(@"[ModernFive] SBCoverSheetSystemGesturesDelegate missing");
-        if (%c(SBControlCenterController)) %init(SwipeUpHome);
-        if (%c(SBDockView)) %init(FloatingDock);
-        if (%c(SBIconView)) %init(IconLabels);
-        if (%c(SBApplicationIcon)) %init(CustomIcons);
-
+        // The emergency switch and the settings listener always run, so ModernFive
+        // can be switched off (and back on) even when everything else is off.
+        if (%c(SBVolumeHardwareButton)) %init(EmergencySwitch);
         CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), NULL,
                                         MFPrefsChanged, CFSTR(MF_PREFS_CHANGED), NULL,
                                         CFNotificationSuspensionBehaviorCoalesce);
+
+        %init(_ungrouped); // SpringBoard launch: overlays (respect settings), keep-alive, notices
+
+        if (!mfEnabled) {
+            NSLog(@"[ModernFive] off (%@)", mfTripped ? @"emergency/crash guard" : @"disabled in Settings");
+            return;
+        }
+        MFCrashGuardMarkStable();
+
+        if (mfNative) {
+            if (%c(SBHomeHardwareButton) && %c(SBLockHardwareButton)) %init(OriginalButtons);
+        } else {
+            if (%c(SBCoverSheetSystemGesturesDelegate)) %init(TopRightCC);
+            if (%c(SBControlCenterController)) %init(SwipeUpHome);
+            if (%c(SBDockView)) %init(FloatingDock);
+        }
+        if (%c(SBIconView)) %init(IconLabels);
+        if (%c(SBApplicationIcon)) %init(CustomIcons);
     }
 }

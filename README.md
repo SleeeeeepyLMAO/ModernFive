@@ -1,51 +1,69 @@
-# ModernFive (draft 0.1.0)
+# ModernFive
 
-A tweak that makes an iPhone 5s on iOS 12.5.7 (Freya) look and feel modern.
+Makes a jailbroken iPhone 5s on iOS 12.5.7 (Freya) look and feel like a modern iPhone,
+plus a hotspot keep-alive. Settings live in **Settings → ModernFive**.
 
-| Feature | Where | Notes |
+**Cydia source:** `https://sleeeeeepylmao.github.io/ModernFive/`
+
+## Emergency off (no app needed)
+
+Press **Volume Up, Down, Up, Down, Up, Down** within 4 seconds. ModernFive switches
+itself off in every process and resprings. It also switches itself off when
+SpringBoard restarts 3 times within 3 minutes. Turn **Emergency Off** back off in
+Settings → ModernFive to use it again.
+
+If even that isn't possible: restart the phone (it boots without the jailbreak, so
+no tweaks load), open Freya, turn off **Load Tweaks**, jailbreak, then remove or
+update ModernFive in Cydia. Freya's own Safe Mode only starts after SpringBoard
+crashes; holding Volume Up does nothing on Freya's Tweak Injector.
+
+## Features
+
+| Feature | How | Applies |
 |---|---|---|
-| Home bar | SpringBoard overlay window (pill-sized, ignores touches) | Shows over apps and the lock screen |
-| Swipe up from bottom = Home | SBGrabberTongue delegate (SBControlCenterController) | Replaces the old bottom-swipe Control Center |
-| Swipe down from top-right = Control Center | SBCoverSheetSystemGesturesDelegate presentGestureRecognizer | Right ~38% of the top edge; the rest still opens notifications |
-| Rounded screen corners | 4 corner-sized overlay windows (ignore touches) | 20pt radius |
-| Modern status bar | Every app | Apple's own iPhone X status bar; needs app relaunch / respring |
-| Floating dock | SBDockView | Inset, rounded, lifted 22pt off the bottom so the home bar sits under it |
-| Hide icon labels | SBIconView | Off by default |
-| Custom icons | SBApplicationIcon | PNGs named `<bundle id>.png` in `/var/mobile/Library/ModernFive/Icons` |
-| Hotspot keep-alive | SpringBoard | Keeps Wi-Fi awake when locked, pings the hotspot every 20s, auto-rejoins |
+| **iPhone X Mode** (default) | `BSPlatform.homeButtonType` → 2 in every process, so iOS 12 uses the gesture system Apple built for the iPhone X: swipe up to go home, swipe up and hold for the app switcher, Control Center from the top-right, Apple's own home bar | respring |
+| Keep physical buttons | iOS 12's button handlers are built as "home button" type (1): Home button, Touch ID, Home+Power screenshot, Siri | respring |
+| Space for home bar | 21pt bottom safe area in apps (`UIApplicationSceneSettings`), 49pt tab bars stretched | respring |
+| iPhone X keyboard | Extra space under the keyboard for the home bar | respring |
+| Rounded dock & app switcher | `UITraitCollection.displayCornerRadius` → 20 (iPhone X dock and switcher cards) | respring |
+| Rounded screen corners | 4 corner-sized SpringBoard windows that ignore touches (`_ignoresHitTest`) | live |
+| Modern status bar | `UIStatusBar_Modern` + `_UIStatusBarVisualProvider_Split58` | app relaunch |
+| Hide icon labels | `SBIconView._labelView` | live |
+| Custom icons | `SBIcon getIconImage:` / `generateIconImage:` from `/var/mobile/Library/ModernFive/Icons/<bundle id>.png` | respring |
+| Hotspot keep-alive | Power assertion so Wi-Fi stays awake when locked, DNS packet to the hotspot (172.20.10.1) every 20s, auto-rejoin via `SBWiFiManager` | live |
+| Classic mode | When iPhone X Mode is off: ModernFive's own home bar overlay, swipe-up-home via the Control Center grabber tongue, top-right Control Center via the cover sheet gesture, lifted floating dock | respring |
 
-Settings live in **Settings → ModernFive**.
+ModernFive offers a respring when a setting that needs one changes.
+
+## Compatibility notes
+
+* Built for arm64, iOS 12.0+, classic dyld info (no chained fixups).
+* Freya's default injector is CoolStar's TweakInject (`/usr/lib/TweakInject`, which
+  `/Library/MobileSubstrate/DynamicLibraries` points to) with Substitute providing the
+  Substrate API. Filters: Bundles, Executables, Classes, CoreFoundationVersion.
+* Private class and method names were checked against the iOS 12.0 SpringBoard
+  header dump and iOS 13 UIKitCore/BaseBoard/FrontBoard dumps. A missing method only
+  disables that one feature.
 
 ## Build
 
-Needs [Theos](https://theos.dev) and the iOS 12.4 SDK in `$THEOS/sdks`.
+Theos + iOS 12.4 SDK: `make package FINALPACKAGE=1`. GitHub Actions
+(`.github/workflows/build.yml`) builds on every push and publishes the repo in `docs/`.
 
-```sh
-make package FINALPACKAGE=1      # → packages/com.sleeeeeepylmao.modernfive_0.1.0_iphoneos-arm.deb
-sh update-repo.sh                # → docs/Packages(.bz2/.gz) for the Cydia repo
-```
+## Credits
 
-Or push to GitHub: `.github/workflows/build.yml` builds on GitHub's Mac runners
-and commits the updated repo into `docs/`. Turn on GitHub Pages (branch `main`,
-folder `/docs`) and add `https://sleeeeeepylmao.github.io/<repo>/` in Cydia.
-
-## Testing on the phone
-
-* Logs: every message starts with `[ModernFive]` (view with `oslog` or Console on a Mac).
-* If SpringBoard crashes on respring you'll land in Safe Mode. Uninstall from
-  Cydia, or delete `/Library/MobileSubstrate/DynamicLibraries/ModernFive*` in Filza.
-
-## Known draft limitations
-
-* Home bar and corners stay in portrait when an app rotates to landscape.
-* The status bar toggle may not reach every app (app sandbox can block reading
-  settings); turning it off fully means uninstalling for now.
-* Custom icons: no icon pack is bundled yet.
+iPhone X Mode follows the approach of HomeGesture (VitaTaf), LittleX (Andrew Wiik)
+and LittleXS (binksalex / Ryan Nair).
 
 ## Changelog
 
+* **0.2.0** – iPhone X Mode: Apple's own gestures, home bar, app switcher, Control
+  Center from the top-right, with the physical buttons kept working. Bottom space
+  for the home bar, iPhone X keyboard, rounded dock and app switcher. Volume-button
+  emergency off switch and crash-loop guard. Respring prompt. 0.1.x behaviour kept
+  as Classic mode.
 * **0.1.1** – Apps could not be tapped or scrolled (the full-screen overlay window
   swallowed touches); overlays are now pill/corner-sized and ignore hit testing.
-  Swipe up from the bottom now goes home and no longer opens Control Center.
+  Swipe up from the bottom goes home and no longer opens Control Center.
   Top-right swipe for Control Center fixed. Dock lifted above the home bar.
 * **0.1.0** – First draft.

@@ -27,3 +27,16 @@ static inline BOOL MFPrefBool(NSString *key, BOOL fallback) {
     if ([obj respondsToSelector:@selector(boolValue)]) return [obj boolValue];
     return fallback;
 }
+
+// Writes a BOOL setting (SpringBoard only: it runs as mobile and isn't sandboxed),
+// then tells every process that settings changed.
+static inline void MFPrefSetBool(NSString *key, BOOL value) {
+    CFStringRef domain = (__bridge CFStringRef)MF_PREFS_DOMAIN;
+    CFPreferencesSetAppValue((__bridge CFStringRef)key, value ? kCFBooleanTrue : kCFBooleanFalse, domain);
+    CFPreferencesAppSynchronize(domain);
+    CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(),
+                                         CFSTR(MF_PREFS_CHANGED), NULL, NULL, true);
+}
+
+// The radius used for the screen corners, dock and app switcher cards.
+#define MF_CORNER_RADIUS 20.0
