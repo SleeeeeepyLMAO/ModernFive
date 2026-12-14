@@ -57,6 +57,7 @@ and LittleXS (binksalex / Ryan Nair).
 
 ## Changelog
 
+* **0.2.7** – New switch **Dynamic Island Look** (off by default): a black pill in the middle of the status bar like an iPhone 17. Looks only – iOS 12 has no Dynamic Island features.
 * **0.2.6** – New switch **One Less Icon Row** (off by default) for when the iPhone X dock crowds the icons on the 4-inch screen. Hotspot settings now explain the iPhone's *Maximize Compatibility* switch (2.4 GHz + WPA2 suits the 5s best).
 * **0.2.5** – New beta switch: **Lock Screen Flashlight & Camera** (the iPhone X lock screen buttons; tap to use). Off by default.
 * **0.2.4** – iPhone X Mode polish (ideas and offsets from LittleXS on iOS 12): Home+Power screenshots restored (iOS swaps them to Side+Volume when there's "no home button"), Reachability no longer triggers from tiny bottom swipes, Control Center no longer glitches the status bar when it closes, and the Camera shutter bar sits above the home bar.

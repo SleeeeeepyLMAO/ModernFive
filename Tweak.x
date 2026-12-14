@@ -54,6 +54,7 @@ static BOOL mfCorners;
 static BOOL mfFloatingDock;
 static BOOL mfHideLabels;
 static BOOL mfCustomIcons;
+static BOOL mfIsland;          // look-only "Dynamic Island" pill at the top
 static BOOL mfKeepAlive;
 static BOOL mfAutoReconnect;
 static BOOL mfHotspotOnly;
@@ -82,6 +83,7 @@ static void MFLoadPrefs(void) {
     mfFloatingDock  = mfEnabled && MFPrefBool(@"roundedDock", YES);
     mfHideLabels    = mfEnabled && MFPrefBool(@"hideLabels", NO);
     mfCustomIcons   = mfEnabled && MFPrefBool(@"customIcons", YES);
+    mfIsland        = mfEnabled && MFPrefBool(@"fakeIsland", NO);
     mfKeepAlive     = mfEnabled && MFPrefBool(@"keepAlive", YES);
     mfAutoReconnect = mfEnabled && MFPrefBool(@"autoReconnect", YES);
     mfHotspotOnly   = MFPrefBool(@"hotspotOnly", YES);
@@ -234,6 +236,7 @@ static void MFShowAlert(NSString *title, NSString *message, NSString *actionTitl
 
 static NSMutableArray<MFPassthroughWindow *> *mfCornerWindows;
 static MFPassthroughWindow *mfHomeBarWindow;
+static MFPassthroughWindow *mfIslandWindow;
 
 static const CGFloat kMFCornerRadius  = 20.0;
 static const CGFloat kMFHomeBarBottom = 8.0;   // gap between pill and screen edge
@@ -297,8 +300,24 @@ static void MFUpdateOverlay(void) {
         [mfHomeBarWindow.rootViewController.view addSubview:bar];
     }
 
+    if (!mfIslandWindow) {
+        // A black pill in the middle of the status bar, where the iPhone X split
+        // status bar leaves a gap. iOS 12 has no Dynamic Island, so it's look only.
+        // iPhone 17: ~126pt wide on 402pt; the 5s status bar is 20pt tall, so the
+        // pill is scaled down to sit inside it.
+        CGFloat w = round(screen.size.width * 0.30);
+        CGFloat h = 18.0;
+        mfIslandWindow = MFMakeOverlayWindow(CGRectMake((screen.size.width - w) / 2.0, 1.0, w, h));
+        UIView *pill = [[UIView alloc] initWithFrame:CGRectMake(0, 0, w, h)];
+        pill.backgroundColor = [UIColor blackColor];
+        pill.layer.cornerRadius = h / 2.0;
+        pill.userInteractionEnabled = NO;
+        [mfIslandWindow.rootViewController.view addSubview:pill];
+    }
+
     for (MFPassthroughWindow *w in mfCornerWindows) w.hidden = !mfCorners;
     mfHomeBarWindow.hidden = !(mfHomeBar && !mfNative);
+    mfIslandWindow.hidden = !mfIsland;
 }
 
 #pragma mark - SpringBoard launch
