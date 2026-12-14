@@ -64,8 +64,8 @@ static int mfScreenshotComboFix; // Home+Power screenshot fix: 2 = waiting for t
 static NSString *MFRespringSignature(void) {
     NSMutableString *s = [NSMutableString string];
     for (NSString *k in @[@"enabled", @"safeModeTripped", @"nativeGestures", @"homeBar", @"bottomInset",
-                          @"keyboardDock", @"roundedDock", @"modernStatusBar", @"lockScreenButtons"]) {
-        BOOL fallback = !([k isEqualToString:@"safeModeTripped"] || [k isEqualToString:@"lockScreenButtons"]);
+                          @"keyboardDock", @"roundedDock", @"modernStatusBar", @"lockScreenButtons", @"reduceRows"]) {
+        BOOL fallback = !([k isEqualToString:@"safeModeTripped"] || [k isEqualToString:@"lockScreenButtons"] || [k isEqualToString:@"reduceRows"]);
         [s appendString:MFPrefBool(k, fallback) ? @"1" : @"0"];
     }
     return s;
@@ -601,6 +601,19 @@ static UIImage *MFCustomIcon(NSString *bundleID, UIImage *original) {
 %end
 %end
 
+#pragma mark - One less icon row (off by default)
+// On the 4-inch screen the iPhone X floating dock takes more room; dropping one
+// home screen row gives the icons space (LittleXS "Reduce Icon Rows by 1").
+
+%group ReduceRows
+%hook SBIconListView
++ (NSUInteger)maxVisibleIconRowsInterfaceOrientation:(NSInteger)orientation {
+    NSUInteger rows = %orig;
+    return rows > 3 ? rows - 1 : rows;
+}
+%end
+%end
+
 #pragma mark - Emergency off switch (volume buttons, no app needed)
 // Press Volume Up, Down, Up, Down, Up, Down within 4 seconds: ModernFive turns
 // itself off everywhere and resprings. Turn it back on in Settings → ModernFive.
@@ -734,6 +747,7 @@ static void MFPrefsChanged(CFNotificationCenterRef center, void *observer, CFStr
             if (%c(SBDockView)) %init(FloatingDock);
         }
         if (MFPrefBool(@"modernStatusBar", YES) && %c(CCUIHeaderPocketView)) %init(CCStatusBarFix);
+        if (MFPrefBool(@"reduceRows", NO) && %c(SBIconListView)) %init(ReduceRows);
         if (MFPrefBool(@"lockScreenButtons", NO) && %c(SBDashBoardQuickActionsViewController)
             && %c(SBDashBoardQuickActionsView)) %init(LockScreenButtons);
         if (%c(SBIconView)) %init(IconLabels);

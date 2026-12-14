@@ -207,6 +207,20 @@
 			<key>cell</key>
 			<string>PSSwitchCell</string>
 			<key>default</key>
+			<false/>
+			<key>defaults</key>
+			<string>com.sleeeeeepylmao.modernfive</string>
+			<key>key</key>
+			<string>reduceRows</string>
+			<key>label</key>
+			<string>One Less Icon Row</string>
+		</dict>
+		<dict>
+			<key>PostNotification</key>
+			<string>com.sleeeeeepylmao.modernfive/prefs</string>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
 			<true/>
 			<key>defaults</key>
 			<string>com.sleeeeeepylmao.modernfive</string>
@@ -255,7 +269,7 @@
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>footerText</key>
-			<string>Keeps Wi-Fi awake while the phone is locked so it stays on your hotspot, and rejoins if it drops. With "Only on iPhone Hotspot" on, this only happens while you are connected to an iPhone or iPad hotspot (and for 10 minutes after it drops), so ordinary Wi-Fi saves battery as usual.</string>
+			<string>Keeps Wi-Fi awake while the phone is locked so it stays on your hotspot, and rejoins if it drops. With "Only on iPhone Hotspot" on, this only happens while you are connected to an iPhone or iPad hotspot (and for 10 minutes after it drops), so ordinary Wi-Fi saves battery as usual. Tip: on the iPhone sharing the hotspot (iPhone 12 or newer), turn on Settings → Personal Hotspot → Maximize Compatibility so it uses 2.4 GHz and WPA2, which the 5s handles best.</string>
 			<key>label</key>
 			<string>Hotspot</string>
 		</dict>
