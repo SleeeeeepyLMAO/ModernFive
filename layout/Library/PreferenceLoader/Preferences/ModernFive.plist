@@ -141,7 +141,7 @@
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>footerText</key>
-			<string>The status bar applies after you reopen an app. Rounded corners apply right away. Lock screen buttons (beta) need a respring; tap them once to use them (the 5s has no 3D Touch). Dynamic Island Look draws a black pill in the middle of the status bar (looks only, works best with Modern Status Bar on).</string>
+			<string>The status bar applies after you reopen an app. Rounded corners apply right away. Lock screen buttons (beta) need a respring; tap them once to use them (the 5s has no 3D Touch). Dynamic Island Look draws a black pill in the middle of the status bar (looks only, works best with Modern Status Bar on). 5G UC Status Bar (needs Modern Status Bar): hides the Wi-Fi icon and shows full cellular bars with "5G UC" instead. It is only a look; your real connection does not change.</string>
 			<key>label</key>
 			<string>Look</string>
 		</dict>
@@ -172,6 +172,20 @@
 			<string>modernStatusBar</string>
 			<key>label</key>
 			<string>Modern Status Bar</string>
+		</dict>
+		<dict>
+			<key>PostNotification</key>
+			<string>com.sleeeeeepylmao.modernfive/prefs</string>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.sleeeeeepylmao.modernfive</string>
+			<key>key</key>
+			<string>fake5GUC</string>
+			<key>label</key>
+			<string>5G UC Status Bar</string>
 		</dict>
 		<dict>
 			<key>PostNotification</key>

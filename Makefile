@@ -31,7 +31,7 @@ FiveSGPT_CFLAGS = -fobjc-arc -Wno-deprecated-declarations
 # MC Status: live status of Minecraft servers (Punch, 2DMinecraft, any Java server)
 MCStatus_FILES = $(wildcard MCStatus/*.m)
 MCStatus_RESOURCE_DIRS = MCStatus/Resources
-MCStatus_FRAMEWORKS = UIKit Foundation CoreGraphics QuartzCore UserNotifications
+MCStatus_FRAMEWORKS = UIKit Foundation CoreGraphics QuartzCore UserNotifications AuthenticationServices
 MCStatus_CFLAGS = -fobjc-arc -Wno-deprecated-declarations
 
 include $(THEOS_MAKE_PATH)/application.mk

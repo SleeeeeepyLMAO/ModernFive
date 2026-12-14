@@ -195,7 +195,7 @@ static NSString *MSAgo(NSDate *d) {
 - (NSString *)tableView:(UITableView *)tv titleForFooterInSection:(NSInteger)s {
     if (s != 3) return nil;
     return [MSMinefort shared].signedIn ? @"Wakes a sleeping server and starts it. Can take a minute or two."
-        : @"Sign in with your Minefort account to start and wake your servers from here. Your password only goes to Minefort; just the login session is kept on this phone.";
+        : @"Sign in on Minefort's own login page to start and wake your servers from here. Your password goes only to Minefort; this app just keeps the login Minefort gives back.";
 }
 - (void)tableView:(UITableView *)tv willDisplayHeaderView:(UIView *)view forSection:(NSInteger)section {
     if ([view isKindOfClass:[UITableViewHeaderFooterView class]]) ((UITableViewHeaderFooterView *)view).textLabel.textColor = MSDim();
@@ -203,7 +203,7 @@ static NSString *MSAgo(NSDate *d) {
 - (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s {
     if (s == 0) return 3;
     if (s == 1) return MAX(1, (NSInteger)self.server.players.count);
-    if (s == 3) return 2;
+    if (s == 3) return [MSMinefort shared].signedIn ? 2 : 1;
     return 4;
 }
 - (UITableViewCell *)plainCell {
@@ -244,7 +244,7 @@ static NSString *MSAgo(NSDate *d) {
         c.selectionStyle = UITableViewCellSelectionStyleDefault;
         c.textLabel.textColor = MSStateColor(MSStateOnline);
         if (ip.row == 0) {
-            c.textLabel.text = signedIn ? (s.state == MSStateOnline ? @"Server is running" : @"Start / wake up server") : @"Sign in to Minefort";
+            c.textLabel.text = signedIn ? (s.state == MSStateOnline ? @"Server is running" : @"Start / wake up server") : @"Sign in with Minefort";
             c.detailTextLabel.text = _startStatus;
             if ([MSMinefort shared].busy) {
                 UIActivityIndicatorView *spin = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleWhite];
@@ -252,8 +252,8 @@ static NSString *MSAgo(NSDate *d) {
             }
             if (signedIn && s.state == MSStateOnline && ![MSMinefort shared].busy) c.textLabel.textColor = MSDim();
         } else {
-            c.textLabel.text = signedIn ? @"Sign out of Minefort" : @"Use a session token instead";
-            c.textLabel.textColor = signedIn ? MSStateColor(MSStateOffline) : MSDim();
+            c.textLabel.text = @"Sign out of Minefort";
+            c.textLabel.textColor = MSStateColor(MSStateOffline);
         }
     } else {
         NSArray *titles = @[@"Address", @"Version", @"Copy address", @"Open Minefort"];
@@ -277,7 +277,6 @@ static NSString *MSAgo(NSDate *d) {
     if (mf.busy) return;
     if (row == 1) {
         if (mf.signedIn) { [mf signOut]; _startStatus = nil; [self.tableView reloadData]; }
-        else [self askForToken];
         return;
     }
     if (!mf.signedIn) { [self askForLogin]; return; }
@@ -308,52 +307,23 @@ static NSString *MSAgo(NSDate *d) {
 }
 
 - (void)askForLogin {
-    UIAlertController *a = [UIAlertController alertControllerWithTitle:@"Sign in to Minefort" message:@"Use the email and password of your minefort.com account." preferredStyle:UIAlertControllerStyleAlert];
-    [a addTextFieldWithConfigurationHandler:^(UITextField *tf) {
-        tf.placeholder = @"Email"; tf.keyboardType = UIKeyboardTypeEmailAddress;
-        tf.autocapitalizationType = UITextAutocapitalizationTypeNone; tf.autocorrectionType = UITextAutocorrectionTypeNo;
-    }];
-    [a addTextFieldWithConfigurationHandler:^(UITextField *tf) { tf.placeholder = @"Password"; tf.secureTextEntry = YES; }];
-    [a addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
-    __weak UIAlertController *weakA = a;
     __weak MSDetailViewController *weakSelf = self;
-    [a addAction:[UIAlertAction actionWithTitle:@"Sign in" style:UIAlertActionStyleDefault handler:^(UIAlertAction *act) {
-        NSString *email = weakA.textFields[0].text, *pw = weakA.textFields[1].text;
+    _startStatus = @"Signing in…";
+    [self.tableView reloadData];
+    [[MSMinefort shared] signIn:^(NSString *error) {
         MSDetailViewController *me = weakSelf;
         if (!me) return;
-        me->_startStatus = @"Signing in…";
+        me->_startStatus = error ? @"Not signed in" : @"Signed in";
         [me.tableView reloadData];
-        [[MSMinefort shared] signInWithEmail:email password:pw completion:^(NSString *error) {
-            MSDetailViewController *me2 = weakSelf;
-            if (!me2) return;
-            me2->_startStatus = error ? @"Not signed in" : @"Signed in";
-            [me2.tableView reloadData];
-            if (error) {
-                UIAlertController *e = [UIAlertController alertControllerWithTitle:@"Sign-in failed" message:error preferredStyle:UIAlertControllerStyleAlert];
-                [e addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
-                [me2 presentViewController:e animated:YES completion:nil];
-            } else if (me2.server.state != MSStateOnline) {
-                [me2 startServer];
-            }
-        }];
-    }]];
-    [self presentViewController:a animated:YES completion:nil];
-}
-
-- (void)askForToken {
-    UIAlertController *a = [UIAlertController alertControllerWithTitle:@"Session token"
-        message:@"For accounts without a password (Google/Discord login): on a computer, sign in to minefort.com and copy the value of the \"minefort-session\" cookie." preferredStyle:UIAlertControllerStyleAlert];
-    [a addTextFieldWithConfigurationHandler:^(UITextField *tf) {
-        tf.placeholder = @"minefort-session value";
-        tf.autocapitalizationType = UITextAutocapitalizationTypeNone; tf.autocorrectionType = UITextAutocorrectionTypeNo;
+        if (error) {
+            if ([error hasPrefix:@"Sign-in was cancelled"]) return;
+            UIAlertController *e = [UIAlertController alertControllerWithTitle:@"Sign-in failed" message:error preferredStyle:UIAlertControllerStyleAlert];
+            [e addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
+            [me presentViewController:e animated:YES completion:nil];
+        } else if (me.server.state != MSStateOnline) {
+            [me startServer];
+        }
     }];
-    [a addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
-    __weak UIAlertController *weakA = a;
-    [a addAction:[UIAlertAction actionWithTitle:@"Save" style:UIAlertActionStyleDefault handler:^(UIAlertAction *act) {
-        [[MSMinefort shared] useSessionToken:weakA.textFields[0].text];
-        [self.tableView reloadData];
-    }]];
-    [self presentViewController:a animated:YES completion:nil];
 }
 @end
 

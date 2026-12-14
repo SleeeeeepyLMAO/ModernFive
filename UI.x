@@ -13,6 +13,7 @@
 
 #import <UIKit/UIKit.h>
 #import "Prefs.h"
+#import <objc/runtime.h>
 
 static BOOL mfNative;
 static BOOL mfHomeBar;
@@ -20,6 +21,7 @@ static BOOL mfBottomInset;
 static BOOL mfKeyboardDock;
 static BOOL mfRoundedDock;
 static BOOL mfStatusBar;
+static BOOL mfFake5G;
 
 static const CGFloat kMFBottomInset = 21.0;   // room for the home bar under app content
 
@@ -160,6 +162,86 @@ static const CGFloat kMFBottomInset = 21.0;   // room for the home bar under app
 %end
 %end
 
+
+#pragma mark - "5G UC" status bar (hide Wi-Fi, full bars, 5G with small UC)
+
+// Works on the modern (iPhone X) status bar data model in iOS 12:
+// _UIStatusBarData has a wifiEntry and a cellularEntry. Hiding the Wi-Fi entry
+// makes room for the cellular network-type text, as on an iPhone X on LTE.
+@interface _UIStatusBarDataEntry : NSObject <NSCopying>
++ (instancetype)entry;
++ (instancetype)disabledEntry;
+@property (nonatomic, getter=isEnabled) BOOL enabled;
+@end
+@interface _UIStatusBarDataIntegerEntry : _UIStatusBarDataEntry
+@property (nonatomic) long long rawValue;
+@property (nonatomic) long long displayValue;
+@property (nonatomic) BOOL displayRawValue;
+@end
+@interface _UIStatusBarDataNetworkEntry : _UIStatusBarDataIntegerEntry
+@property (nonatomic) long long status;
+@end
+@interface _UIStatusBarDataCellularEntry : _UIStatusBarDataNetworkEntry
+@property (nonatomic) long long type;
+@end
+
+static const void *kMF5GKey = &kMF5GKey;
+
+// "5G" in the bar's own font, then "UC" in small letters, like Apple's 5G UC badge.
+static void MFApply5GUC(UILabel *label) {
+    UIFont *base = label.font ?: [UIFont systemFontOfSize:12 weight:UIFontWeightSemibold];
+    UIColor *color = label.textColor ?: [UIColor whiteColor];
+    UIFont *small = [UIFont systemFontOfSize:MAX(6.0, round(base.pointSize * 0.62)) weight:UIFontWeightBold];
+    NSMutableAttributedString *t = [[NSMutableAttributedString alloc] initWithString:@"5G"
+        attributes:@{ NSFontAttributeName: base, NSForegroundColorAttributeName: color, NSKernAttributeName: @(0.6) }];
+    [t appendAttributedString:[[NSAttributedString alloc] initWithString:@"UC"
+        attributes:@{ NSFontAttributeName: small, NSForegroundColorAttributeName: color, NSKernAttributeName: @(0.2) }]];
+    label.attributedText = t;
+    [label invalidateIntrinsicContentSize];
+    [label.superview setNeedsLayout];
+}
+
+%group Fake5G
+%hook _UIStatusBarData
+- (id)wifiEntry {
+    id real = %orig;
+    Class cls = %c(_UIStatusBarDataWifiEntry);
+    if (!real && !cls) return real;
+    return [(real ? [real class] : cls) disabledEntry]; // no Wi-Fi icon, ever
+}
+- (id)cellularEntry {
+    _UIStatusBarDataCellularEntry *real = %orig;
+    _UIStatusBarDataCellularEntry *e = real ? [real copy] : [%c(_UIStatusBarDataCellularEntry) entry];
+    if (!e) return real;
+    e.enabled = YES;
+    e.status = 5;            // 5 = connected
+    e.displayRawValue = NO;
+    e.displayValue = 4;      // full bars (the X-style bar has 4)
+    if (e.type == 0) e.type = 5; // any data type, so the type label shows; its text is replaced below
+    return e;
+}
+%end
+
+%hook _UIStatusBarCellularItem
+- (id)_stringForCellularType:(long long)type {
+    return @"5G";
+}
+%end
+
+%hook _UIStatusBarStringView
+- (void)setText:(NSString *)text {
+    %orig;
+    BOOL is5G = [text isEqualToString:@"5G"];
+    objc_setAssociatedObject(self, kMF5GKey, is5G ? @YES : nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (is5G) MFApply5GUC((UILabel *)self);
+}
+- (void)applyStyleAttributes:(id)attrs {
+    %orig; // resets font and colour, so build "5G UC" again
+    if (objc_getAssociatedObject(self, kMF5GKey)) MFApply5GUC((UILabel *)self);
+}
+%end
+%end
+
 %ctor {
     @autoreleasepool {
         if (!MFPrefBool(@"enabled", YES)) return;
@@ -172,6 +254,7 @@ static const CGFloat kMFBottomInset = 21.0;   // room for the home bar under app
         mfKeyboardDock = MFPrefBool(@"keyboardDock", YES);
         mfRoundedDock  = MFPrefBool(@"roundedDock", YES);
         mfStatusBar    = MFPrefBool(@"modernStatusBar", YES);
+        mfFake5G       = MFPrefBool(@"fake5GUC", YES);
 
         if (mfNative && %c(BSPlatform)) {
             %init(NativeGestures);
@@ -186,6 +269,8 @@ static const CGFloat kMFBottomInset = 21.0;   // room for the home bar under app
         if (mfStatusBar && %c(UIStatusBar_Base) && %c(UIStatusBar_Modern)
             && %c(_UIStatusBarVisualProvider_iOS) && %c(_UIStatusBarVisualProvider_Split58)) {
             %init(ModernStatusBar);
+            if (mfFake5G && %c(_UIStatusBarData) && %c(_UIStatusBarDataCellularEntry)
+                && %c(_UIStatusBarCellularItem) && %c(_UIStatusBarStringView)) %init(Fake5G);
         }
     }
 }
