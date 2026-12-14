@@ -57,6 +57,7 @@ and LittleXS (binksalex / Ryan Nair).
 
 ## Changelog
 
+* **0.3.0** – Adds **5sGPT**, a chat app on the home screen: ask anything or send photos to analyse, using free models with no sign-in (OVHcloud, LLM7, Pollinations) that automatically fall back to the next one when a model is busy or out of quota. The model list lives in `docs/5sgpt/models.json`, so it can be updated without a new build.
 * **0.2.8** – Cydia now shows a proper info page (features, emergency off, tips).
 * **0.2.7** – New switch **Dynamic Island Look** (off by default): a black pill in the middle of the status bar like an iPhone 17. Looks only – iOS 12 has no Dynamic Island features.
 * **0.2.6** – New switch **One Less Icon Row** (off by default) for when the iPhone X dock crowds the icons on the 4-inch screen. Hotspot settings now explain the iPhone's *Maximize Compatibility* switch (2.4 GHz + WPA2 suits the 5s best).

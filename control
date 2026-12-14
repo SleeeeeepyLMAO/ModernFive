@@ -1,8 +1,8 @@
 Package: com.sleeeeeepylmao.modernfive
 Name: ModernFive
-Version: 0.2.8
+Version: 0.3.0
 Architecture: iphoneos-arm
-Description: Makes an iPhone 5s look and feel modern: Apple's own iPhone X gestures and home bar, Control Center from the top-right, rounded corners, dock and app switcher, iPhone X status bar and keyboard, custom icons, a hotspot keep-alive, and a volume-button emergency off switch.
+Description: Makes an iPhone 5s look and feel modern: Apple's own iPhone X gestures and home bar, Control Center from the top-right, rounded corners, dock and app switcher, iPhone X status bar and keyboard, custom icons, a hotspot keep-alive, a volume-button emergency off switch, and the 5sGPT AI chat app (free models, photo questions).
 Maintainer: SleeeeeepyLMAO
 Author: SleeeeeepyLMAO
 Section: Tweaks

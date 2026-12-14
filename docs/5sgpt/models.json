@@ -1,0 +1,74 @@
+{
+ "version": 1,
+ "updated": "2026-12-13",
+ "note": "Free, no-sign-in models for 5sGPT, tried top to bottom. Edit this file to change the app's models without an app update.",
+ "vision": [
+  {
+   "provider": "OVHcloud",
+   "url": "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions",
+   "model": "qwen3-vl-30b-a3b"
+  },
+  {
+   "provider": "OVHcloud",
+   "url": "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions",
+   "model": "Qwen2.5-VL-72B-Instruct"
+  },
+  {
+   "provider": "OVHcloud",
+   "url": "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions",
+   "model": "Mistral-Small-3.2-24B-Instruct-2506"
+  },
+  {
+   "provider": "OVHcloud",
+   "url": "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions",
+   "model": "nemotron3-omni-30b"
+  },
+  {
+   "provider": "LLM7",
+   "url": "https://api.llm7.io/v1/chat/completions",
+   "model": "gemma4:31b"
+  }
+ ],
+ "text": [
+  {
+   "provider": "Pollinations",
+   "url": "https://text.pollinations.ai/openai",
+   "model": "openai-fast"
+  },
+  {
+   "provider": "OVHcloud",
+   "url": "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions",
+   "model": "DeepSeek-V4.1-Flash-1017"
+  },
+  {
+   "provider": "OVHcloud",
+   "url": "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions",
+   "model": "Qwen3.6-27B"
+  },
+  {
+   "provider": "OVHcloud",
+   "url": "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions",
+   "model": "Meta-Llama-3_3-70B-Instruct"
+  },
+  {
+   "provider": "OVHcloud",
+   "url": "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions",
+   "model": "gpt-oss-120b"
+  },
+  {
+   "provider": "OVHcloud",
+   "url": "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions",
+   "model": "Mistral-Small-3.2-24B-Instruct-2506"
+  },
+  {
+   "provider": "LLM7",
+   "url": "https://api.llm7.io/v1/chat/completions",
+   "model": "default"
+  },
+  {
+   "provider": "LLM7",
+   "url": "https://api.llm7.io/v1/chat/completions",
+   "model": "gpt-oss:20b"
+  }
+ ]
+}

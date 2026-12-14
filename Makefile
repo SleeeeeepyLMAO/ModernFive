@@ -20,3 +20,12 @@ ModernFiveUI_FILES = UI.x
 ModernFiveUI_CFLAGS = -fobjc-arc
 
 include $(THEOS_MAKE_PATH)/tweak.mk
+
+# 5sGPT: a chat app installed to /Applications/FiveSGPT.app (shows as "5sGPT")
+APPLICATION_NAME = FiveSGPT
+FiveSGPT_FILES = $(wildcard 5sGPT/*.m)
+FiveSGPT_RESOURCE_DIRS = 5sGPT/Resources
+FiveSGPT_FRAMEWORKS = UIKit Foundation CoreGraphics QuartzCore
+FiveSGPT_CFLAGS = -fobjc-arc -Wno-deprecated-declarations
+
+include $(THEOS_MAKE_PATH)/application.mk
