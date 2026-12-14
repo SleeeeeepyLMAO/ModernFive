@@ -110,3 +110,19 @@ Description: Makes an iPhone 5s look and feel modern: Apple's own iPhone X gestu
 Author: SleeeeeepyLMAO
 Name: ModernFive
 
+Package: com.sleeeeeepylmao.modernfive
+Version: 0.2.5
+Architecture: iphoneos-arm
+Maintainer: SleeeeeepyLMAO
+Installed-Size: 588
+Depends: mobilesubstrate, preferenceloader, firmware (>= 12.0)
+Filename: ./debs/com.sleeeeeepylmao.modernfive_0.2.5_iphoneos-arm.deb
+Size: 399768
+MD5sum: 39b640eb57dbe08e798d0de890e5e5d3
+SHA1: 08c2c66a76c4f791e3cbd1b369ad71e177da15fa
+SHA256: 78c0bedc52e12caa6994ef08a6b08bf21b053f9ccd614ea8734b6775235cddca
+Section: Tweaks
+Description: Makes an iPhone 5s look and feel modern: Apple's own iPhone X gestures and home bar, Control Center from the top-right, rounded corners, dock and app switcher, iPhone X status bar and keyboard, custom icons, a hotspot keep-alive, and a volume-button emergency off switch.
+Author: SleeeeeepyLMAO
+Name: ModernFive
+
