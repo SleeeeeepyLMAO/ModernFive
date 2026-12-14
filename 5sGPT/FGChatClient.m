@@ -1,4 +1,5 @@
 #import "FGChatClient.h"
+#import "FGAccounts.h"
 
 static NSString *const kModelListURL = @"https://sleeeeeepylmao.github.io/ModernFive/5sgpt/models.json";
 static NSString *const kOVH   = @"https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions";
@@ -50,15 +51,27 @@ NSString *FGCleanAnswer(NSString *raw) {
     req.timeoutInterval = 60;
     [req setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
     [req setValue:@"text/event-stream, application/json" forHTTPHeaderField:@"Accept"];
-    if (self.endpoint.apiKey.length)
+    NSDictionary *payload;
+    if ([self.endpoint.kind isEqualToString:@"anthropic"]) {
+        // Claude: Anthropic Messages API (its own format and headers).
+        [req setValue:self.endpoint.apiKey forHTTPHeaderField:@"x-api-key"];
+        [req setValue:@"2023-06-01" forHTTPHeaderField:@"anthropic-version"];
+        payload = FGAnthropicBody(messages, self.endpoint.model);
+    } else if ([self.endpoint.kind isEqualToString:@"openai"]) {
+        // OpenAI's own API: newer (reasoning) models want max_completion_tokens and no temperature.
         [req setValue:[@"Bearer " stringByAppendingString:self.endpoint.apiKey] forHTTPHeaderField:@"Authorization"];
-    NSDictionary *payload = @{ @"model": self.endpoint.model, @"messages": messages,
-                               @"stream": @YES, @"max_tokens": @2048, @"temperature": @0.7 };
+        payload = @{ @"model": self.endpoint.model, @"messages": messages, @"stream": @YES, @"max_completion_tokens": @4096 };
+    } else {
+        if (self.endpoint.apiKey.length)
+            [req setValue:[@"Bearer " stringByAppendingString:self.endpoint.apiKey] forHTTPHeaderField:@"Authorization"];
+        payload = @{ @"model": self.endpoint.model, @"messages": messages,
+                     @"stream": @YES, @"max_tokens": @2048, @"temperature": @0.7 };
+    }
     req.HTTPBody = [NSJSONSerialization dataWithJSONObject:payload options:0 error:nil];
 
     NSURLSessionConfiguration *cfg = [NSURLSessionConfiguration ephemeralSessionConfiguration];
-    cfg.timeoutIntervalForRequest = 60;
-    cfg.timeoutIntervalForResource = 180;
+    cfg.timeoutIntervalForRequest = self.endpoint.kind ? 120 : 60;
+    cfg.timeoutIntervalForResource = self.endpoint.kind ? 600 : 180;
     NSOperationQueue *q = [NSOperationQueue new];
     q.maxConcurrentOperationCount = 1;
     _session = [NSURLSession sessionWithConfiguration:cfg delegate:self delegateQueue:q];
@@ -67,11 +80,12 @@ NSString *FGCleanAnswer(NSString *raw) {
 
     // No first byte within 30 s: give up on this model.
     __weak FGAttempt *weakSelf = self;
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(30 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+    NSTimeInterval firstByte = self.endpoint.kind ? 90 : 30; // big paid models may think before answering
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(firstByte * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         FGAttempt *s = weakSelf;
         if (s && !s->_gotData && !s->_finished) {
             [s finishWithStatus:0 errorBody:nil error:[NSError errorWithDomain:@"5sGPT" code:-1001
-                userInfo:@{NSLocalizedDescriptionKey: @"No answer within 30 seconds"}]];
+                userInfo:@{NSLocalizedDescriptionKey: @"No answer in time"}]];
         }
     });
 }
@@ -133,6 +147,17 @@ didReceiveResponse:(NSURLResponse *)response completionHandler:(void (^)(NSURLSe
         if ([payload isEqualToString:@"[DONE]"]) continue;
         NSDictionary *j = [NSJSONSerialization JSONObjectWithData:[payload dataUsingEncoding:NSUTF8StringEncoding] options:0 error:nil];
         if (![j isKindOfClass:[NSDictionary class]]) continue;
+        if ([j[@"type"] isKindOfClass:[NSString class]]) { // Anthropic stream events
+            if ([j[@"type"] isEqualToString:@"content_block_delta"] && [j[@"delta"] isKindOfClass:[NSDictionary class]]
+                && [j[@"delta"][@"type"] isEqualToString:@"text_delta"] && [j[@"delta"][@"text"] isKindOfClass:[NSString class]]) {
+                [_text appendString:j[@"delta"][@"text"]]; changed = YES;
+            } else if ([j[@"type"] isEqualToString:@"error"] && _text.length == 0) {
+                NSData *errData = [NSJSONSerialization dataWithJSONObject:j options:0 error:nil];
+                [self finishWithStatus:529 errorBody:[[NSString alloc] initWithData:errData encoding:NSUTF8StringEncoding] error:nil];
+                return;
+            }
+            if (![j[@"choices"] isKindOfClass:[NSArray class]]) continue;
+        }
         if (j[@"error"] && _text.length == 0) {
             NSData *errData = [NSJSONSerialization dataWithJSONObject:j options:0 error:nil];
             [self finishWithStatus:500 errorBody:[[NSString alloc] initWithData:errData encoding:NSUTF8StringEncoding] error:nil];
@@ -166,7 +191,11 @@ didReceiveResponse:(NSURLResponse *)response completionHandler:(void (^)(NSURLSe
         // Plain JSON answer (server ignored "stream").
         NSDictionary *j = [NSJSONSerialization JSONObjectWithData:_body options:0 error:nil];
         NSString *content = nil;
-        if ([j isKindOfClass:[NSDictionary class]]) {
+        if ([j isKindOfClass:[NSDictionary class]] && [j[@"content"] isKindOfClass:[NSArray class]]) { // Anthropic
+            NSMutableString *all = [NSMutableString string];
+            for (NSDictionary *b in j[@"content"]) if ([b isKindOfClass:[NSDictionary class]] && [b[@"text"] isKindOfClass:[NSString class]]) [all appendString:b[@"text"]];
+            content = all;
+        } else if ([j isKindOfClass:[NSDictionary class]]) {
             NSArray *choices = j[@"choices"];
             if ([choices isKindOfClass:[NSArray class]] && choices.count) {
                 NSDictionary *msg = [choices[0] isKindOfClass:[NSDictionary class]] ? choices[0][@"message"] : nil;
@@ -285,7 +314,8 @@ didReceiveResponse:(NSURLResponse *)response completionHandler:(void (^)(NSURLSe
 - (NSArray<FGEndpoint *> *)allEndpoints {
     NSMutableArray *all = [NSMutableArray array];
     NSMutableSet *seen = [NSMutableSet set];
-    for (FGEndpoint *e in [_text arrayByAddingObjectsFromArray:_vision]) {
+    NSArray *paid = [[FGAccounts shared] endpoints]; // your Claude / OpenAI models first
+    for (FGEndpoint *e in [[paid arrayByAddingObjectsFromArray:_text] arrayByAddingObjectsFromArray:_vision]) {
         if ([seen containsObject:e.identifier]) continue;
         [seen addObject:e.identifier]; [all addObject:e];
     }
@@ -298,6 +328,8 @@ didReceiveResponse:(NSURLResponse *)response completionHandler:(void (^)(NSURLSe
     NSString *pref = [[NSUserDefaults standardUserDefaults] stringForKey:@"preferredModel"];
     if (pref.length) {
         for (FGEndpoint *e in [chain copy]) if ([e.identifier isEqualToString:pref]) { [chain removeObject:e]; [chain insertObject:e atIndex:0]; }
+        // A picked Claude / OpenAI model goes first; the free models stay as backup.
+        for (FGEndpoint *e in [[FGAccounts shared] endpoints]) if ([e.identifier isEqualToString:pref]) { [chain insertObject:e atIndex:0]; break; }
     }
     FGEndpoint *custom = [self customEndpoint];
     if (custom && (!vision || custom.vision)) [chain insertObject:custom atIndex:0];
@@ -364,6 +396,9 @@ static NSTimeInterval FGRetryAfter(NSString *body, NSTimeInterval fallback) {
         else if (status == 400 || status == 404 || status == 401 || status == 403) rest = 1800;
         s->_cooldown[e.identifier] = [NSDate dateWithTimeIntervalSinceNow:rest];
         NSString *why = error ? error.localizedDescription : [NSString stringWithFormat:@"%@ said HTTP %ld", e.provider, (long)status];
+        if (e.kind && (status == 401 || status == 403)) why = [NSString stringWithFormat:@"%@ rejected the key (sign in again in Settings)", e.provider];
+        else if (e.kind && status == 400 && [errorBody rangeOfString:@"credit" options:NSCaseInsensitiveSearch].location != NSNotFound) why = [NSString stringWithFormat:@"%@: no credit left on the account", e.provider];
+        else if (e.kind && status == 429) why = [NSString stringWithFormat:@"%@: rate limit or quota reached", e.provider];
         [s tryChain:chain index:i + 1 messages:messages onStart:onStart onDelta:onDelta completion:completion lastError:why];
     };
     _current = a;

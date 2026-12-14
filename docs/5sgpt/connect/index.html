@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>5sGPT – connect Claude or OpenAI</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+         background: #0d0f12; color: #ececf1; font: 16px/1.5 -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .card { width: min(480px, 94vw); background: #17191d; border: 1px solid #2a2d33; border-radius: 18px; padding: 26px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  p, li { color: #a3a8b2; }
+  .tabs { display: flex; gap: 8px; margin: 18px 0 10px; }
+  .tab { flex: 1; padding: 11px; border-radius: 12px; border: 1px solid #2f333a; background: #1e2126; color: #ececf1;
+         font: 600 15px inherit; cursor: pointer; }
+  .tab.on { background: #ececf1; color: #111; }
+  ol { padding-left: 20px; margin: 10px 0; }
+  a { color: #7cc4ff; }
+  input { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #2f333a; background: #0f1114; color: #ececf1;
+          font: 14px ui-monospace, Menlo, Consolas, monospace; }
+  button.go { width: 100%; margin-top: 12px; padding: 13px; border: 0; border-radius: 12px; background: #10a37f; color: #fff;
+              font: 600 16px inherit; cursor: pointer; }
+  #qr { display: none; background: #fff; padding: 14px; border-radius: 14px; margin: 18px auto 6px; width: max-content; }
+  .msg { margin-top: 10px; min-height: 1.4em; }
+  .err { color: #ff8a80; } .ok { color: #7ee2a8; }
+  .small { font-size: 13px; color: #6f7580; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>5sGPT</h1>
+  <p>Connect your own Claude or OpenAI account to the 5sGPT app on your iPhone.</p>
+  <div class="tabs">
+    <button class="tab on" data-p="anthropic">Claude</button>
+    <button class="tab" data-p="openai">OpenAI</button>
+  </div>
+  <ol id="steps"></ol>
+  <input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your API key">
+  <button class="go" id="make">Make QR code</button>
+  <div class="msg" id="msg"></div>
+  <div id="qr"></div>
+  <p class="small" id="after" style="display:none">Point the iPhone 5s Camera at the code, tap the banner, then <b>Open</b>. 5sGPT saves the key and loads your models.</p>
+  <p class="small">Your key never leaves this page except inside the QR code: it isn't sent to this website. (The page checks it directly with Anthropic / OpenAI.) Claude Pro/Max and ChatGPT Plus logins only work in their own apps, so 5sGPT uses an API key, billed per message.</p>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+const GO = "https://sleeeeeepylmao.github.io/ModernFive/5sgpt/connect/go.html";
+const STEPS = {
+  anthropic: `<li>Open <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com → API keys</a> and sign in.</li>
+              <li>Add credit under <b>Billing</b> if you haven't (the API is pay-as-you-go).</li>
+              <li>Click <b>Create Key</b>, copy it (starts with <code>sk-ant-</code>) and paste it below.</li>`,
+  openai: `<li>Open <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener">platform.openai.com → API keys</a> and sign in.</li>
+           <li>Add credit under <b>Billing</b> if you haven't.</li>
+           <li>Click <b>Create new secret key</b>, copy it (starts with <code>sk-</code>) and paste it below.</li>`
+};
+let provider = "anthropic";
+const $ = id => document.getElementById(id);
+function pick(p) {
+  provider = p;
+  document.querySelectorAll(".tab").forEach(t => t.classList.toggle("on", t.dataset.p === p));
+  $("steps").innerHTML = STEPS[p];
+  $("qr").style.display = "none"; $("after").style.display = "none"; $("msg").textContent = "";
+}
+document.querySelectorAll(".tab").forEach(t => t.onclick = () => pick(t.dataset.p));
+pick("anthropic");
+
+async function check(p, key) {
+  const url = p === "anthropic" ? "https://api.anthropic.com/v1/models?limit=5" : "https://api.openai.com/v1/models";
+  const headers = p === "anthropic"
+    ? { "x-api-key": key, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" }
+    : { "Authorization": "Bearer " + key };
+  try {
+    const r = await fetch(url, { headers });
+    if (r.status === 401 || r.status === 403) return "bad";
+    return r.ok ? "ok" : "unknown";
+  } catch (e) { return "unknown"; } // blocked by the browser: can't tell, still allow
+}
+
+$("make").onclick = async () => {
+  const key = $("key").value.trim();
+  const msg = $("msg");
+  msg.className = "msg";
+  if (key.length < 20) { msg.className = "msg err"; msg.textContent = "Paste the whole key first."; return; }
+  if (provider === "anthropic" && !key.startsWith("sk-ant-")) { msg.className = "msg err"; msg.textContent = "Claude keys start with sk-ant-. Did you pick the right tab?"; return; }
+  msg.textContent = "Checking the key…";
+  const result = await check(provider, key);
+  if (result === "bad") { msg.className = "msg err"; msg.textContent = "That key was rejected. Make a new one and try again."; return; }
+  msg.className = "msg ok";
+  msg.textContent = result === "ok" ? "Key works. Scan the code with your iPhone:" : "Couldn't check the key from here, but you can still scan it:";
+  const link = GO + "#" + new URLSearchParams({ p: provider, k: key }).toString();
+  $("qr").innerHTML = ""; $("qr").style.display = "block"; $("after").style.display = "block";
+  new QRCode($("qr"), { text: link, width: 280, height: 280, correctLevel: QRCode.CorrectLevel.M });
+  $("key").value = "";
+};
+</script>
+</body>
+</html>

@@ -39,6 +39,8 @@
 @property (nonatomic, copy) NSString *model;
 @property (nonatomic, copy) NSString *apiKey;     // optional
 @property (nonatomic) BOOL vision;
+@property (nonatomic, copy) NSString *kind;     // nil = OpenAI-compatible free service, "anthropic", "openai"
+@property (nonatomic, copy) NSString *displayName; // e.g. "Claude Sonnet 5.5" (optional)
 @property (nonatomic, readonly) NSString *identifier; // provider/model
 @property (nonatomic, readonly) NSString *label;      // "model · provider"
 + (instancetype)fromDictionary:(NSDictionary *)d vision:(BOOL)vision;

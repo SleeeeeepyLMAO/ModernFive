@@ -172,5 +172,5 @@
     return e;
 }
 - (NSString *)identifier { return [NSString stringWithFormat:@"%@/%@", self.provider, self.model]; }
-- (NSString *)label { return [NSString stringWithFormat:@"%@ · %@", self.model, self.provider]; }
+- (NSString *)label { return [NSString stringWithFormat:@"%@ · %@", self.displayName ?: self.model, self.provider]; }
 @end

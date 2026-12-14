@@ -1,3 +1,4 @@
+#import "FGAccounts.h"
 #import "FGControllers.h"
 #import "FGTheme.h"
 #import "FGChatClient.h"
@@ -251,14 +252,54 @@
     NSArray<FGEndpoint *> *_endpoints;
 }
 
-typedef NS_ENUM(NSInteger, FGSection) { FGSectionModel, FGSectionCustom, FGSectionLook, FGSectionData, FGSectionAbout, FGSectionCount };
+typedef NS_ENUM(NSInteger, FGSection) { FGSectionAccounts, FGSectionModel, FGSectionCustom, FGSectionLook, FGSectionData, FGSectionAbout, FGSectionCount };
 
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.title = @"Settings";
     self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemDone target:self action:@selector(done)];
     _endpoints = [[FGChatClient shared] allEndpoints];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(accountsChanged) name:FGAccountsChangedNotification object:nil];
     [self applyTheme];
+}
+- (void)dealloc { [[NSNotificationCenter defaultCenter] removeObserver:self]; }
+- (void)accountsChanged {
+    _endpoints = [[FGChatClient shared] allEndpoints];
+    [self.tableView reloadData];
+}
+
+- (void)showAlert:(NSString *)title message:(NSString *)msg {
+    UIAlertController *a = [UIAlertController alertControllerWithTitle:title message:msg preferredStyle:UIAlertControllerStyleAlert];
+    [a addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
+    [self presentViewController:a animated:YES completion:nil];
+}
+
+- (void)accountTapped:(NSString *)p {
+    FGAccounts *acc = [FGAccounts shared];
+    NSString *name = [acc nameFor:p];
+    if ([acc connected:p]) {
+        UIAlertController *a = [UIAlertController alertControllerWithTitle:name
+            message:[NSString stringWithFormat:@"Connected with your API key · %lu models.", (unsigned long)[acc modelCountFor:p]] preferredStyle:UIAlertControllerStyleAlert];
+        [a addAction:[UIAlertAction actionWithTitle:@"Update model list" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) {
+            [acc refreshModels:p done:^(NSUInteger count, NSString *error) {
+                [self showAlert:error ? @"Couldn't update" : @"Model list updated"
+                        message:error ?: [NSString stringWithFormat:@"%lu %@ models.", (unsigned long)count, name]];
+            }];
+        }]];
+        [a addAction:[UIAlertAction actionWithTitle:@"Sign out" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *x) { [acc signOut:p]; }]];
+        [a addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+        [self presentViewController:a animated:YES completion:nil];
+        return;
+    }
+    NSString *link = [FGAccounts connectLink];
+    NSString *site = [p isEqualToString:@"anthropic"] ? @"console.anthropic.com" : @"platform.openai.com";
+    UIAlertController *a = [UIAlertController alertControllerWithTitle:[@"Sign in to " stringByAppendingString:name]
+        message:[NSString stringWithFormat:@"1. On your computer, open:\n%@\n\n2. Pick %@, sign in at %@ and make an API key, then paste it on that page.\n\n3. Point this iPhone's Camera at the QR code and tap the banner. 5sGPT opens and connects.",
+                 [link stringByReplacingOccurrencesOfString:@"https://" withString:@""], name, site]
+        preferredStyle:UIAlertControllerStyleAlert];
+    [a addAction:[UIAlertAction actionWithTitle:@"Copy link" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { [UIPasteboard generalPasteboard].string = link; }]];
+    [a addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleCancel handler:nil]];
+    [self presentViewController:a animated:YES completion:nil];
 }
 
 - (void)applyTheme {
@@ -273,6 +314,7 @@ typedef NS_ENUM(NSInteger, FGSection) { FGSectionModel, FGSectionCustom, FGSecti
 
 - (NSString *)tableView:(UITableView *)tableView titleForHeaderInSection:(NSInteger)section {
     switch (section) {
+        case FGSectionAccounts: return @"Accounts";
         case FGSectionModel:  return @"Model";
         case FGSectionCustom: return @"Your own API (optional)";
         case FGSectionLook:   return @"Appearance";
@@ -282,6 +324,7 @@ typedef NS_ENUM(NSInteger, FGSection) { FGSectionModel, FGSectionCustom, FGSecti
 }
 
 - (NSString *)tableView:(UITableView *)tableView titleForFooterInSection:(NSInteger)section {
+    if (section == FGSectionAccounts) return @"Use Claude (Sonnet, Opus…) and OpenAI (GPT) models with your own API key: sign in on a computer, then scan a QR code. Claude Pro/Max and ChatGPT Plus logins only work in Anthropic's and OpenAI's own apps, so this uses API keys, billed per message. Your key stays on this phone.";
     if (section == FGSectionModel) return @"Auto tries free models in order and skips any that are busy, out of quota or broken. Photos always go to a model that can see images. No sign-in needed.";
     if (section == FGSectionCustom) return @"Any OpenAI-compatible service (for example a free Groq, Gemini or OpenRouter key). It's tried first; the free models stay as backup. Your key stays on this phone.";
     return nil;
@@ -289,6 +332,7 @@ typedef NS_ENUM(NSInteger, FGSection) { FGSectionModel, FGSectionCustom, FGSecti
 
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
     switch (section) {
+        case FGSectionAccounts: return 2;
         case FGSectionModel:  return 1 + (NSInteger)_endpoints.count;
         case FGSectionCustom: return 4;
         case FGSectionLook:   return 1;
@@ -308,6 +352,15 @@ typedef NS_ENUM(NSInteger, FGSection) { FGSectionModel, FGSectionCustom, FGSecti
 
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)ip {
     NSUserDefaults *ud = [NSUserDefaults standardUserDefaults];
+    if (ip.section == FGSectionAccounts) {
+        NSString *p = ip.row == 0 ? @"anthropic" : @"openai";
+        FGAccounts *acc = [FGAccounts shared];
+        UITableViewCell *c = [self cellWithStyle:UITableViewCellStyleValue1];
+        c.textLabel.text = ip.row == 0 ? @"Claude" : @"OpenAI";
+        c.detailTextLabel.text = [acc connected:p] ? [NSString stringWithFormat:@"Connected · %lu models", (unsigned long)[acc modelCountFor:p]] : @"Sign in";
+        c.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
+        return c;
+    }
     if (ip.section == FGSectionModel) {
         UITableViewCell *c = [self cellWithStyle:UITableViewCellStyleSubtitle];
         NSString *pref = [ud stringForKey:@"preferredModel"] ?: @"";
@@ -316,8 +369,8 @@ typedef NS_ENUM(NSInteger, FGSection) { FGSectionModel, FGSectionCustom, FGSecti
             c.accessoryType = pref.length == 0 ? UITableViewCellAccessoryCheckmark : UITableViewCellAccessoryNone;
         } else {
             FGEndpoint *e = _endpoints[(NSUInteger)ip.row - 1];
-            c.textLabel.text = e.model;
-            c.detailTextLabel.text = [NSString stringWithFormat:@"%@%@", e.provider, e.vision ? @" · sees photos" : @""];
+            c.textLabel.text = e.displayName ?: e.model;
+            c.detailTextLabel.text = [NSString stringWithFormat:@"%@%@%@", e.provider, e.vision ? @" · sees photos" : @"", e.kind ? @" · your account" : @""];
             c.accessoryType = [pref isEqualToString:e.identifier] ? UITableViewCellAccessoryCheckmark : UITableViewCellAccessoryNone;
         }
         return c;
@@ -374,6 +427,7 @@ typedef NS_ENUM(NSInteger, FGSection) { FGSectionModel, FGSectionCustom, FGSecti
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)ip {
     [tableView deselectRowAtIndexPath:ip animated:YES];
     NSUserDefaults *ud = [NSUserDefaults standardUserDefaults];
+    if (ip.section == FGSectionAccounts) { [self accountTapped:ip.row == 0 ? @"anthropic" : @"openai"]; return; }
     if (ip.section == FGSectionModel) {
         if (ip.row == 0) [ud removeObjectForKey:@"preferredModel"];
         else [ud setObject:_endpoints[(NSUInteger)ip.row - 1].identifier forKey:@"preferredModel"];

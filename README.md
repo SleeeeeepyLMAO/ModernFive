@@ -57,6 +57,7 @@ and LittleXS (binksalex / Ryan Nair).
 
 ## Changelog
 
+- **0.4.0**: 5sGPT 1.1: connect your own Claude (Sonnet, Opus, Haiku…) and OpenAI (GPT) accounts with an API key: sign in on a computer at sleeeeeepylmao.github.io/ModernFive/5sgpt/connect, then scan the QR code. Live model lists from each provider; photos work with both.
 - **0.3.12**: Better Auto-Correction (Keyboard section, on): turns auto-correct and spell check back on in apps that switch them off for normal writing (not passwords, emails, web addresses, usernames or code), offers once to turn on the system Auto-Correction / Predictive / Check Spelling switches if they are off, and the mfdiag report now shows those switches.
 - **0.3.11**: Wider keys: 2.25 pt more on each side (thin 1.5 pt gaps).
 - **0.3.10**: Bigger Keys based on measurements from the phone (mfdiag): keys now grow past their slot into the space between rows (4 pt up and down, 1.5 pt each side) instead of only inside the slot (which allowed about 2 pt). Letters 12% bigger.
