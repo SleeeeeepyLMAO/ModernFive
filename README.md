@@ -9,7 +9,7 @@ plus a hotspot keep-alive. Settings live in **Settings → ModernFive**.
 
 Press **Volume Up, Down, Up, Down, Up, Down** within 4 seconds. ModernFive switches
 itself off in every process and resprings. It also switches itself off when
-SpringBoard restarts 3 times within 3 minutes. Turn **Emergency Off** back off in
+SpringBoard restarts 4 times within 3 minutes without staying up for a minute. Turn **Emergency Off** back off in
 Settings → ModernFive to use it again.
 
 If even that isn't possible: restart the phone (it boots without the jailbreak, so
@@ -57,6 +57,7 @@ and LittleXS (binksalex / Ryan Nair).
 
 ## Changelog
 
+* **0.2.1** – Alerts dismiss themselves after 20 seconds; crash guard needs 4 quick restarts.
 * **0.2.0** – iPhone X Mode: Apple's own gestures, home bar, app switcher, Control
   Center from the top-right, with the physical buttons kept working. Bottom space
   for the home bar, iPhone X keyboard, rounded dock and app switcher. Volume-button

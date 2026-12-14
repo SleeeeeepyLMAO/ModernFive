@@ -15,7 +15,7 @@
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>footerText</key>
-			<string>Emergency off: press Volume Up, Down, Up, Down, Up, Down quickly (within 4 seconds) and ModernFive switches itself off and resprings, no app needed. It also switches itself off if SpringBoard restarts 3 times within 3 minutes. Either way, "Emergency Off" turns on here: switch it off to use ModernFive again.</string>
+			<string>Emergency off: press Volume Up, Down, Up, Down, Up, Down quickly (within 4 seconds) and ModernFive switches itself off and resprings, no app needed. It also switches itself off if SpringBoard restarts 4 times within 3 minutes without staying up. Either way, "Emergency Off" turns on here: switch it off to use ModernFive again.</string>
 		</dict>
 		<dict>
 			<key>PostNotification</key>

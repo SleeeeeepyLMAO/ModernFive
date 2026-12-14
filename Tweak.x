@@ -184,6 +184,16 @@ static void MFShowAlert(NSString *title, NSString *message, NSString *actionTitl
                                                  handler:^(UIAlertAction *a) { close(); }]];
         }
         [root presentViewController:ac animated:YES completion:nil];
+
+        // Safety net: never leave an alert window over the screen. If nobody
+        // answers within 20 seconds, take it away (counts as "Later").
+        UIWindow *shown = w;
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(20 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            if (mfAlertWindow == shown) {
+                [ac dismissViewControllerAnimated:NO completion:nil];
+                close();
+            }
+        });
     });
 }
 
@@ -554,8 +564,10 @@ static void MFVolumePressed(NSInteger direction) {
 %end
 
 #pragma mark - Crash-loop guard
-// If SpringBoard starts 3 times within 3 minutes, assume ModernFive is the
-// problem and turn it off before installing any hook.
+// If SpringBoard starts 4 times within 3 minutes without ever staying up for a
+// minute, assume ModernFive is the problem and turn it off before installing
+// any hook. (A launch that stays up a minute clears the history, so normal
+// resprings while changing settings don't count.)
 
 #define MF_GUARD_PATH @"/var/mobile/Library/ModernFive/launches.plist"
 
@@ -571,7 +583,7 @@ static BOOL MFCrashGuardTripped(void) {
     }
     [recent addObject:now];
     [recent writeToFile:MF_GUARD_PATH atomically:YES];
-    return recent.count >= 3;
+    return recent.count >= 4;
 }
 
 static void MFCrashGuardMarkStable(void) {
