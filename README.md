@@ -57,6 +57,7 @@ and LittleXS (binksalex / Ryan Nair).
 
 ## Changelog
 
+- **0.3.4**: MC Status gets "Sign in using a computer" (sign in on your PC, scan a QR code with the 5s camera) because the iPhone 5s gets stuck on Minefort's Cloudflare check. 5G UC badge redrawn like Apple's (5G plus a tiny U over C). New Keyboard section: Bigger Keys and Key Haptics.
 - **0.3.3**: MC Status sign-in now uses Minefort's official login page (the old API host stopped answering, so sign-in timed out) and starts servers through Minefort's MCP API. New "5G UC Status Bar" switch: hides the Wi-Fi icon, shows 4 bars and 5G with a small UC.
 * **0.3.2** – MC Status can **start and wake your Minefort servers**: sign in once with your Minefort account (only the session is kept on the phone), then tap Start / wake up, or swipe left on a sleeping server. Uses the same API as the Minefort website (api.minefort.com), which isn't officially documented, so it may need fixing if Minefort changes it.
 * **0.3.1** – Adds **MC Status**: live status of Minecraft servers (starts with Punch and 2DMinecraft). Shows Online / Asleep (Minefort) / Offline, players with skin heads, MOTD colours, a 24-hour player graph, and optional "someone joined" alerts.

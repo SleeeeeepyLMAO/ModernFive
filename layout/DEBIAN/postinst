@@ -1,6 +1,9 @@
 #!/bin/sh
-# Make the 5sGPT icon appear on the home screen.
+# Make the 5sGPT and MC Status icons appear on the home screen.
 if [ -x /usr/bin/uicache ]; then
     su mobile -c "/usr/bin/uicache" >/dev/null 2>&1 || /usr/bin/uicache >/dev/null 2>&1 || true
 fi
+# Forget the keyboard's saved key pictures so Bigger Keys draws fresh ones
+# (iOS rebuilds this cache by itself).
+rm -rf /var/mobile/Library/Caches/com.apple.keyboards/images 2>/dev/null || true
 exit 0

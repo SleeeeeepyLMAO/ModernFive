@@ -166,7 +166,13 @@ static NSString *MSAgo(NSDate *d) {
     _chart = [[MSChartView alloc] initWithFrame:CGRectMake(0, 0, self.view.bounds.size.width, 150)];
     _chart.backgroundColor = [UIColor clearColor];
     self.tableView.tableHeaderView = _chart;
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(minefortChanged) name:MSMinefortChangedNotification object:nil];
     [self reloadAll];
+}
+- (void)dealloc { [[NSNotificationCenter defaultCenter] removeObserver:self]; }
+- (void)minefortChanged {
+    if ([MSMinefort shared].signedIn && [_startStatus isEqualToString:@"Signing in…"]) _startStatus = @"Signed in";
+    [self.tableView reloadData];
 }
 - (void)viewWillAppear:(BOOL)animated {
     [super viewWillAppear:animated];
@@ -195,7 +201,7 @@ static NSString *MSAgo(NSDate *d) {
 - (NSString *)tableView:(UITableView *)tv titleForFooterInSection:(NSInteger)s {
     if (s != 3) return nil;
     return [MSMinefort shared].signedIn ? @"Wakes a sleeping server and starts it. Can take a minute or two."
-        : @"Sign in on Minefort's own login page to start and wake your servers from here. Your password goes only to Minefort; this app just keeps the login Minefort gives back.";
+        : @"Sign in on Minefort's own login page to start and wake your servers from here. If that page gets stuck on \"Verifying your connection\", use \"Sign in using a computer\" instead. Your password goes only to Minefort.";
 }
 - (void)tableView:(UITableView *)tv willDisplayHeaderView:(UIView *)view forSection:(NSInteger)section {
     if ([view isKindOfClass:[UITableViewHeaderFooterView class]]) ((UITableViewHeaderFooterView *)view).textLabel.textColor = MSDim();
@@ -203,7 +209,7 @@ static NSString *MSAgo(NSDate *d) {
 - (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s {
     if (s == 0) return 3;
     if (s == 1) return MAX(1, (NSInteger)self.server.players.count);
-    if (s == 3) return [MSMinefort shared].signedIn ? 2 : 1;
+    if (s == 3) return 2;
     return 4;
 }
 - (UITableViewCell *)plainCell {
@@ -252,8 +258,8 @@ static NSString *MSAgo(NSDate *d) {
             }
             if (signedIn && s.state == MSStateOnline && ![MSMinefort shared].busy) c.textLabel.textColor = MSDim();
         } else {
-            c.textLabel.text = @"Sign out of Minefort";
-            c.textLabel.textColor = MSStateColor(MSStateOffline);
+            c.textLabel.text = signedIn ? @"Sign out of Minefort" : @"Sign in using a computer";
+            c.textLabel.textColor = signedIn ? MSStateColor(MSStateOffline) : MSStateColor(MSStateOnline);
         }
     } else {
         NSArray *titles = @[@"Address", @"Version", @"Copy address", @"Open Minefort"];
@@ -277,6 +283,7 @@ static NSString *MSAgo(NSDate *d) {
     if (mf.busy) return;
     if (row == 1) {
         if (mf.signedIn) { [mf signOut]; _startStatus = nil; [self.tableView reloadData]; }
+        else [self showComputerSignIn];
         return;
     }
     if (!mf.signedIn) { [self askForLogin]; return; }
@@ -304,6 +311,16 @@ static NSString *MSAgo(NSDate *d) {
             [me presentViewController:a animated:YES completion:nil];
         }
     }];
+}
+
+- (void)showComputerSignIn {
+    NSString *link = [MSMinefort computerSignInLink];
+    UIAlertController *a = [UIAlertController alertControllerWithTitle:@"Sign in using a computer"
+        message:[NSString stringWithFormat:@"1. On your computer, open:\n%@\n\n2. Sign in with Minefort there.\n\n3. Point this iPhone's Camera at the QR code it shows and tap the banner. MC Status opens and finishes signing in.", [link stringByReplacingOccurrencesOfString:@"https://" withString:@""]]
+        preferredStyle:UIAlertControllerStyleAlert];
+    [a addAction:[UIAlertAction actionWithTitle:@"Copy link" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { [UIPasteboard generalPasteboard].string = link; }]];
+    [a addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleCancel handler:nil]];
+    [self presentViewController:a animated:YES completion:nil];
 }
 
 - (void)askForLogin {
@@ -461,6 +478,18 @@ static NSString *MSAgo(NSDate *d) {
     [self.window makeKeyAndVisible];
     [app setMinimumBackgroundFetchInterval:UIApplicationBackgroundFetchIntervalMinimum];
     return YES;
+}
+
+- (BOOL)application:(UIApplication *)app openURL:(NSURL *)url options:(NSDictionary *)options {
+    __weak MSAppDelegate *weakSelf = self;
+    return [[MSMinefort shared] handleURL:url completion:^(NSString *error) {
+        UIViewController *top = weakSelf.window.rootViewController;
+        while (top.presentedViewController) top = top.presentedViewController;
+        UIAlertController *a = [UIAlertController alertControllerWithTitle:error ? @"Sign-in failed" : @"Signed in to Minefort"
+            message:error ?: @"Open a sleeping Minefort server and tap Start / wake up, or swipe it left and tap Start." preferredStyle:UIAlertControllerStyleAlert];
+        [a addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
+        [top presentViewController:a animated:YES completion:nil];
+    }];
 }
 
 - (void)application:(UIApplication *)app performFetchWithCompletionHandler:(void (^)(UIBackgroundFetchResult))completion {

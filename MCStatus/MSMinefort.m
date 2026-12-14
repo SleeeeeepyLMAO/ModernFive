@@ -6,12 +6,16 @@
 
 // Minefort's official OAuth server + MCP endpoint (found via minefort.com/.well-known/oauth-*).
 // The old api.minefort.com host now points at the Minecraft proxy, so HTTPS there just hangs.
+NSString *const MSMinefortChangedNotification = @"MSMinefortChanged";
+
 static NSString *const kAuthorize = @"https://minefort.com/api/v1/auth/oauth2/authorize";
 static NSString *const kToken     = @"https://minefort.com/api/v1/auth/oauth2/token";
 static NSString *const kRevoke    = @"https://minefort.com/api/v1/auth/oauth2/revoke";
 static NSString *const kMCP       = @"https://minefort.com/mcp";
 // Public "native" client registered for MC Status (no secret; PKCE protects the login).
-static NSString *const kClientID  = @"tfrvNLcEBoJVemYmNJQlwhQWkvNUGEnt";
+// Allowed redirects: the app's own scheme, and the PC sign-in page on GitHub Pages.
+static NSString *const kClientID  = @"oLOUIELwtjxjqqWZeTdNwsieqnsxPEth";
+static NSString *const kPCPage    = @"https://sleeeeeepylmao.github.io/ModernFive/mc/";
 static NSString *const kScheme    = @"com.sleeeeeepylmao.mcstatus";
 static NSString *const kRedirect  = @"com.sleeeeeepylmao.mcstatus:/oauth";
 static NSString *const kScope     = @"workloads offline_access";
@@ -74,6 +78,7 @@ static NSString *MFHeader(NSHTTPURLResponse *r, NSString *name) {
     double ttl = [j[@"expires_in"] respondsToSelector:@selector(doubleValue)] ? [j[@"expires_in"] doubleValue] : 3600;
     [[self d] setDouble:[NSDate date].timeIntervalSince1970 + ttl forKey:kExpiryKey];
     _mcpSession = nil;
+    dispatch_async(dispatch_get_main_queue(), ^{ [[NSNotificationCenter defaultCenter] postNotificationName:MSMinefortChangedNotification object:nil]; });
 }
 
 - (void)signOut {
@@ -88,6 +93,7 @@ static NSString *MFHeader(NSHTTPURLResponse *r, NSString *name) {
     for (NSString *k in @[kAccessKey, kRefreshKey, kExpiryKey]) [[self d] removeObjectForKey:k];
     [[self d] removeObjectForKey:@"minefortSession"]; // left over from 0.3.2
     _mcpSession = nil;
+    [[NSNotificationCenter defaultCenter] postNotificationName:MSMinefortChangedNotification object:nil];
 }
 
 - (void)tokenRequest:(NSDictionary *)params done:(void (^)(NSString *error))done {
@@ -168,6 +174,28 @@ static NSString *MFHeader(NSHTTPURLResponse *r, NSString *name) {
     if (![s start]) { _authSession = nil; done(@"Couldn't open the Minefort sign-in sheet."); }
 }
 
+#pragma mark - Sign in on a computer (QR code → com.sleeeeeepylmao.mcstatus:/pc?c=…&v=…)
+
++ (NSString *)computerSignInLink { return kPCPage; }
+
+- (BOOL)handleURL:(NSURL *)url completion:(void (^)(NSString *error))done {
+    if (![[url.scheme lowercaseString] isEqualToString:kScheme]) return NO;
+    NSURLComponents *c = [NSURLComponents componentsWithURL:url resolvingAgainstBaseURL:NO];
+    NSString *code = nil, *verifier = nil;
+    for (NSURLQueryItem *q in c.queryItems) {
+        if ([q.name isEqualToString:@"c"]) code = q.value;
+        if ([q.name isEqualToString:@"v"]) verifier = q.value;
+    }
+    if (!code.length || !verifier.length) return NO;
+    [self tokenRequest:@{ @"grant_type": @"authorization_code", @"code": code, @"redirect_uri": kPCPage,
+                          @"client_id": kClientID, @"code_verifier": verifier, @"resource": kMCP } done:^(NSString *error) {
+        if (error && [error rangeOfString:@"invalid" options:NSCaseInsensitiveSearch].location != NSNotFound)
+            error = [error stringByAppendingString:@"\n\nThe QR code may have expired or been used already. Sign in on the computer again and scan the new code right away."];
+        done(error);
+    }];
+    return YES;
+}
+
 #pragma mark - MCP (JSON-RPC over streamable HTTP)
 
 static id MFParseRPC(NSData *data, NSInteger wantID) {
@@ -241,7 +269,7 @@ static id MFParseRPC(NSData *data, NSInteger wantID) {
 - (void)ensureSession:(void (^)(NSString *error))done {
     if (_mcpSession) { done(nil); return; }
     NSDictionary *init = @{ @"protocolVersion": @"2025-06-18", @"capabilities": @{},
-                            @"clientInfo": @{ @"name": @"MC Status", @"version": @"0.3.3" } };
+                            @"clientInfo": @{ @"name": @"MC Status", @"version": @"0.3.4" } };
     __weak MSMinefort *weakSelf = self;
     [self rpc:@"initialize" params:init timeout:30 retried:NO done:^(NSDictionary *result, NSString *error) {
         if (error) { done(error); return; }

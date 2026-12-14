@@ -18,6 +18,7 @@ ModernFive_CFLAGS = -fobjc-arc -Wno-deprecated-declarations
 # bottom space for the home bar, iPhone X keyboard, rounded dock/app switcher
 ModernFiveUI_FILES = UI.x
 ModernFiveUI_CFLAGS = -fobjc-arc
+ModernFiveUI_FRAMEWORKS = UIKit AudioToolbox
 
 include $(THEOS_MAKE_PATH)/tweak.mk
 

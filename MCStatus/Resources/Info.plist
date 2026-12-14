@@ -42,6 +42,17 @@
 	<array>
 		<string>iPhoneOS</string>
 	</array>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.sleeeeeepylmao.mcstatus</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>com.sleeeeeepylmao.mcstatus</string>
+			</array>
+		</dict>
+	</array>
 	<key>CFBundleVersion</key>
 	<string>1</string>
 	<key>LSRequiresIPhoneOS</key>

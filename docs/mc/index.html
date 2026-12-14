@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MC Status – sign in to Minefort</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+         background: #0f1115; color: #e8eaed; font: 16px/1.5 -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .card { width: min(440px, 92vw); background: #191c22; border: 1px solid #2a2e36; border-radius: 18px; padding: 28px; text-align: center; }
+  h1 { font-size: 22px; margin: 0 0 6px; }
+  p { color: #9aa0aa; margin: 8px 0; }
+  button, a.btn { display: inline-block; margin-top: 16px; padding: 12px 22px; border: 0; border-radius: 12px; cursor: pointer;
+           background: #3fb950; color: #08130a; font: 600 16px/1 inherit; text-decoration: none; }
+  #qr { display: inline-block; background: #fff; padding: 14px; border-radius: 14px; margin-top: 18px; }
+  #qr img, #qr canvas { display: block; }
+  .err { color: #ff7b72; }
+  .small { font-size: 13px; color: #6e7681; }
+  ol { text-align: left; color: #c9d1d9; padding-left: 22px; }
+</style>
+</head>
+<body>
+<div class="card" id="card">
+  <h1>MC Status</h1>
+  <p>Sign in to Minefort on this computer, then scan a QR code with your iPhone to finish.</p>
+  <button id="go">Sign in with Minefort</button>
+  <p class="small">You type your password on Minefort's own page. This page never sees it.</p>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+const CLIENT = "oLOUIELwtjxjqqWZeTdNwsieqnsxPEth";
+const HERE = "https://sleeeeeepylmao.github.io/ModernFive/mc/";
+const AUTH = "https://minefort.com/api/v1/auth/oauth2/authorize";
+const card = document.getElementById("card");
+
+function b64url(bytes) {
+  let s = ""; bytes.forEach(b => s += String.fromCharCode(b));
+  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function rand(n) { const a = new Uint8Array(n); crypto.getRandomValues(a); return b64url(a); }
+
+async function start() {
+  const verifier = rand(48), state = rand(16);
+  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
+  sessionStorage.setItem("mcs_v", verifier);
+  sessionStorage.setItem("mcs_s", state);
+  const q = new URLSearchParams({
+    response_type: "code", client_id: CLIENT, redirect_uri: HERE,
+    scope: "workloads offline_access", resource: "https://minefort.com/mcp",
+    code_challenge: b64url(hash), code_challenge_method: "S256", state
+  });
+  location.href = AUTH + "?" + q.toString();
+}
+
+function show(html) { card.innerHTML = "<h1>MC Status</h1>" + html; }
+
+const params = new URLSearchParams(location.search);
+if (params.get("error")) {
+  show(`<p class="err">Minefort said: ${(params.get("error_description") || params.get("error")).replace(/</g, "&lt;")}</p><a class="btn" href="${HERE}">Try again</a>`);
+} else if (params.get("code")) {
+  const verifier = sessionStorage.getItem("mcs_v"), state = sessionStorage.getItem("mcs_s");
+  history.replaceState(null, "", HERE); // keep the code out of the address bar / history
+  if (!verifier || params.get("state") !== state) {
+    show(`<p class="err">This login didn't start on this page (or the tab was reloaded).</p><a class="btn" href="${HERE}">Start again</a>`);
+  } else {
+    sessionStorage.removeItem("mcs_v");
+    const link = HERE + "go.html#" + new URLSearchParams({ c: params.get("code"), v: verifier }).toString();
+    show(`<p><b>Signed in.</b> Now, within a minute:</p>
+      <ol><li>Open the <b>Camera</b> on your iPhone 5s and point it at this code.</li>
+      <li>Tap the banner that appears, then <b>Open</b> MC Status.</li></ol>
+      <div id="qr"></div>
+      <p class="small">The code only works once and expires soon. If it does, just <a href="${HERE}" style="color:#3fb950">sign in again</a>.</p>`);
+    new QRCode(document.getElementById("qr"), { text: link, width: 260, height: 260, correctLevel: QRCode.CorrectLevel.M });
+  }
+} else {
+  document.getElementById("go").onclick = start;
+}
+</script>
+</body>
+</html>

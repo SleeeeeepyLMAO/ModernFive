@@ -22,6 +22,8 @@ static BOOL mfKeyboardDock;
 static BOOL mfRoundedDock;
 static BOOL mfStatusBar;
 static BOOL mfFake5G;
+static BOOL mfBigKeys;
+static BOOL mfKeyHaptics;
 
 static const CGFloat kMFBottomInset = 21.0;   // room for the home bar under app content
 
@@ -186,19 +188,49 @@ static const CGFloat kMFBottomInset = 21.0;   // room for the home bar under app
 @end
 
 static const void *kMF5GKey = &kMF5GKey;
+// The network-type label is given the text "5GU" so the status bar reserves room for
+// "5G" plus the badge; it is then drawn by hand: "5G" and a tiny U stacked over a tiny C,
+// like Apple's real 5G UC icon.
+static NSString *const kMF5GMarker = @"5GU";
 
-// "5G" in the bar's own font, then "UC" in small letters, like Apple's 5G UC badge.
-static void MFApply5GUC(UILabel *label) {
-    UIFont *base = label.font ?: [UIFont systemFontOfSize:12 weight:UIFontWeightSemibold];
+static UIFont *MFSmallUCFont(UIFont *base, CGFloat *letterCap, CGFloat *gap) {
+    CGFloat cap = base.capHeight > 0 ? base.capHeight : base.pointSize * 0.7;
+    CGFloat g = MAX(0.75, round(cap * 0.10 * 4) / 4);
+    CGFloat lc = (cap - g) / 2.0;
+    UIFont *probe = [UIFont systemFontOfSize:100 weight:UIFontWeightHeavy];
+    UIFont *small = [UIFont systemFontOfSize:lc / (probe.capHeight / 100.0) weight:UIFontWeightHeavy];
+    if (letterCap) *letterCap = lc;
+    if (gap) *gap = g;
+    return small;
+}
+
+static CGSize MF5GSize(UILabel *label) {
+    UIFont *font = label.font ?: [UIFont systemFontOfSize:12 weight:UIFontWeightSemibold];
+    UIFont *small = MFSmallUCFont(font, NULL, NULL);
+    CGSize g = [@"5G" sizeWithAttributes:@{ NSFontAttributeName: font }];
+    CGFloat uc = MAX([@"U" sizeWithAttributes:@{ NSFontAttributeName: small }].width, [@"C" sizeWithAttributes:@{ NSFontAttributeName: small }].width);
+    return CGSizeMake(ceil(g.width + 1.0 + uc), ceil(g.height));
+}
+
+static void MFDraw5GUC(UILabel *label, CGRect rect) {
+    UIFont *font = label.font ?: [UIFont systemFontOfSize:12 weight:UIFontWeightSemibold];
     UIColor *color = label.textColor ?: [UIColor whiteColor];
-    UIFont *small = [UIFont systemFontOfSize:MAX(6.0, round(base.pointSize * 0.62)) weight:UIFontWeightBold];
-    NSMutableAttributedString *t = [[NSMutableAttributedString alloc] initWithString:@"5G"
-        attributes:@{ NSFontAttributeName: base, NSForegroundColorAttributeName: color, NSKernAttributeName: @(0.6) }];
-    [t appendAttributedString:[[NSAttributedString alloc] initWithString:@"UC"
-        attributes:@{ NSFontAttributeName: small, NSForegroundColorAttributeName: color, NSKernAttributeName: @(0.2) }]];
-    label.attributedText = t;
-    [label invalidateIntrinsicContentSize];
-    [label.superview setNeedsLayout];
+    CGFloat lc = 0, gap = 0;
+    UIFont *small = MFSmallUCFont(font, &lc, &gap);
+    NSDictionary *big = @{ NSFontAttributeName: font, NSForegroundColorAttributeName: color };
+    NSDictionary *tiny = @{ NSFontAttributeName: small, NSForegroundColorAttributeName: color };
+    CGSize total = MF5GSize(label);
+    CGSize g = [@"5G" sizeWithAttributes:big];
+    CGFloat x = rect.origin.x + MAX(0, (rect.size.width - total.width) / 2.0);
+    CGFloat y = rect.origin.y + (rect.size.height - g.height) / 2.0;
+    [@"5G" drawAtPoint:CGPointMake(x, y) withAttributes:big];
+    CGFloat baseline = y + font.ascender;
+    CGFloat capTop = baseline - (font.capHeight > 0 ? font.capHeight : font.pointSize * 0.7);
+    CGFloat ucX = x + g.width + 1.0;
+    CGFloat ucW = total.width - g.width - 1.0;
+    CGSize uS = [@"U" sizeWithAttributes:tiny], cS = [@"C" sizeWithAttributes:tiny];
+    [@"U" drawAtPoint:CGPointMake(ucX + (ucW - uS.width) / 2.0, capTop + lc - small.ascender) withAttributes:tiny];
+    [@"C" drawAtPoint:CGPointMake(ucX + (ucW - cS.width) / 2.0, baseline - small.ascender) withAttributes:tiny];
 }
 
 %group Fake5G
@@ -224,20 +256,77 @@ static void MFApply5GUC(UILabel *label) {
 
 %hook _UIStatusBarCellularItem
 - (id)_stringForCellularType:(long long)type {
-    return @"5G";
+    return kMF5GMarker;
 }
 %end
 
 %hook _UIStatusBarStringView
 - (void)setText:(NSString *)text {
-    %orig;
-    BOOL is5G = [text isEqualToString:@"5G"];
+    BOOL is5G = [text isEqualToString:kMF5GMarker];
     objc_setAssociatedObject(self, kMF5GKey, is5G ? @YES : nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    if (is5G) MFApply5GUC((UILabel *)self);
+    %orig;
+    if (is5G) { [self invalidateIntrinsicContentSize]; [self setNeedsDisplay]; }
+}
+- (CGSize)intrinsicContentSize {
+    if (objc_getAssociatedObject(self, kMF5GKey)) return MF5GSize((UILabel *)self);
+    return %orig;
+}
+- (CGSize)sizeThatFits:(CGSize)size {
+    if (objc_getAssociatedObject(self, kMF5GKey)) return MF5GSize((UILabel *)self);
+    return %orig;
+}
+- (void)drawTextInRect:(CGRect)rect {
+    if (objc_getAssociatedObject(self, kMF5GKey)) { MFDraw5GUC((UILabel *)self, self.bounds); return; }
+    %orig;
 }
 - (void)applyStyleAttributes:(id)attrs {
-    %orig; // resets font and colour, so build "5G UC" again
-    if (objc_getAssociatedObject(self, kMF5GKey)) MFApply5GUC((UILabel *)self);
+    %orig; // new font / colour (light or dark bar): redraw the badge
+    if (objc_getAssociatedObject(self, kMF5GKey)) { [self invalidateIntrinsicContentSize]; [self setNeedsDisplay]; }
+}
+%end
+%end
+
+#pragma mark - Bigger keys + key haptics
+
+// iOS draws each key smaller than the area that actually catches the tap (its
+// "padded frame"); the rest is gap. Bigger Keys grows every key into that area,
+// leaving thin gaps, so keys get noticeably taller and a bit wider while the
+// layout (and where taps land) stays exactly the same.
+@interface UIKBTree : NSObject
+- (BOOL)isLeafType;
+- (CGRect)paddedFrame;
+@end
+
+static const CGFloat kMFKeyGapX = 4.0;  // space left between keys side by side
+static const CGFloat kMFKeyGapY = 7.0;  // space left between rows
+static const CGFloat kMFMaxGrowX = 2.5; // per side, so neighbours never touch
+static const CGFloat kMFMaxGrowY = 5.0;
+
+%group BiggerKeys
+%hook UIKBTree
+- (CGRect)frame {
+    CGRect f = %orig;
+    if (CGRectIsEmpty(f) || ![self isLeafType]) return f;
+    CGRect p = [self paddedFrame];
+    if (CGRectIsEmpty(p) || CGRectEqualToRect(p, f) || !CGRectContainsRect(CGRectInset(p, -0.5, -0.5), f)) return f;
+    CGRect target = CGRectInset(p, kMFKeyGapX / 2.0, kMFKeyGapY / 2.0);
+    CGRect grown = CGRectUnion(f, target);
+    grown = CGRectIntersection(grown, CGRectInset(f, -kMFMaxGrowX, -kMFMaxGrowY));
+    return CGRectIsNull(grown) ? f : grown;
+}
+%end
+%end
+
+// The 5s has the older vibration motor (no Taptic Engine), so UIFeedbackGenerator does
+// nothing on it. iOS's own short-pulse call drives the motor for a few milliseconds instead.
+extern void AudioServicesPlaySystemSoundWithVibration(unsigned int inSystemSoundID, id arg, NSDictionary *vibratePattern);
+static NSDictionary *mfTapPattern;
+
+%group KeyHaptics
+%hook UIKeyboardLayoutStar
+- (void)touchDownWithKey:(id)key atPoint:(CGPoint)point executionContext:(id)ctx {
+    %orig;
+    if (key) AudioServicesPlaySystemSoundWithVibration(4095, nil, mfTapPattern);
 }
 %end
 %end
@@ -255,6 +344,8 @@ static void MFApply5GUC(UILabel *label) {
         mfRoundedDock  = MFPrefBool(@"roundedDock", YES);
         mfStatusBar    = MFPrefBool(@"modernStatusBar", YES);
         mfFake5G       = MFPrefBool(@"fake5GUC", YES);
+        mfBigKeys      = MFPrefBool(@"biggerKeys", YES);
+        mfKeyHaptics   = MFPrefBool(@"keyHaptics", YES);
 
         if (mfNative && %c(BSPlatform)) {
             %init(NativeGestures);
@@ -271,6 +362,13 @@ static void MFApply5GUC(UILabel *label) {
             %init(ModernStatusBar);
             if (mfFake5G && %c(_UIStatusBarData) && %c(_UIStatusBarDataCellularEntry)
                 && %c(_UIStatusBarCellularItem) && %c(_UIStatusBarStringView)) %init(Fake5G);
+        }
+
+        if (mfBigKeys && %c(UIKBTree)) %init(BiggerKeys);
+        if (mfKeyHaptics && %c(UIKeyboardLayoutStar)
+            && [%c(UIKeyboardLayoutStar) instancesRespondToSelector:@selector(touchDownWithKey:atPoint:executionContext:)]) {
+            mfTapPattern = @{ @"VibePattern": @[@YES, @28], @"Intensity": @0.9 };
+            %init(KeyHaptics);
         }
     }
 }

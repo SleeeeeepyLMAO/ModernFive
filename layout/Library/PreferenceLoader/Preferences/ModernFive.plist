@@ -141,7 +141,7 @@
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>footerText</key>
-			<string>The status bar applies after you reopen an app. Rounded corners apply right away. Lock screen buttons (beta) need a respring; tap them once to use them (the 5s has no 3D Touch). Dynamic Island Look draws a black pill in the middle of the status bar (looks only, works best with Modern Status Bar on). 5G UC Status Bar (needs Modern Status Bar): hides the Wi-Fi icon and shows full cellular bars with "5G UC" instead. It is only a look; your real connection does not change.</string>
+			<string>The status bar applies after you reopen an app. Rounded corners apply right away. Lock screen buttons (beta) need a respring; tap them once to use them (the 5s has no 3D Touch). Dynamic Island Look draws a black pill in the middle of the status bar (looks only, works best with Modern Status Bar on). 5G UC Status Bar (needs Modern Status Bar): hides the Wi-Fi icon and shows full cellular bars with the 5G UC badge (5G plus a small U stacked over a small C) instead. It is only a look; your real connection does not change.</string>
 			<key>label</key>
 			<string>Look</string>
 		</dict>
@@ -256,6 +256,42 @@
 			<string>customIcons</string>
 			<key>label</key>
 			<string>Custom Icons</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>footerText</key>
+			<string>Bigger Keys grows every key into the empty space around it (thin gaps instead of wide ones); where your taps land stays the same. Key Haptics gives a short buzz on every key press (the 5s has the older vibration motor, so it feels like a tiny buzz, not a Taptic tap). Reopen apps after changing.</string>
+			<key>label</key>
+			<string>Keyboard</string>
+		</dict>
+		<dict>
+			<key>PostNotification</key>
+			<string>com.sleeeeeepylmao.modernfive/prefs</string>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.sleeeeeepylmao.modernfive</string>
+			<key>key</key>
+			<string>biggerKeys</string>
+			<key>label</key>
+			<string>Bigger Keys</string>
+		</dict>
+		<dict>
+			<key>PostNotification</key>
+			<string>com.sleeeeeepylmao.modernfive/prefs</string>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.sleeeeeepylmao.modernfive</string>
+			<key>key</key>
+			<string>keyHaptics</string>
+			<key>label</key>
+			<string>Key Haptics</string>
 		</dict>
 		<dict>
 			<key>cell</key>
