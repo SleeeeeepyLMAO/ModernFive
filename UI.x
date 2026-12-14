@@ -344,53 +344,44 @@ static void MFDraw5GUC(UILabel *label, CGRect rect) {
 @property (nonatomic, retain) UIKBRenderGeometry *geometry;
 @end
 
-static BOOL MFNear(CGRect a, CGRect b);
-static const CGFloat kMFKeyGapX = 4.0;  // space left between keys side by side
-static const CGFloat kMFKeyGapY = 8.0;  // space left between rows
-static const CGFloat kMFMaxGrowX = 2.0; // per side
-static const CGFloat kMFMaxGrowY = 5.0;
 
-static BOOL MFNear(CGRect a, CGRect b) {
-    return fabs(a.origin.x - b.origin.x) < 0.01 && fabs(a.origin.y - b.origin.y) < 0.01
-        && fabs(a.size.width - b.size.width) < 0.01 && fabs(a.size.height - b.size.height) < 0.01;
-}
 
 // What the keyboard hooks did in this app, for the "mfdiag" report.
-static long mfDiagTraits, mfDiagShape, mfDiagGrown, mfDiagSame, mfDiagNotInside, mfDiagTooBig, mfDiagEmpty, mfDiagCacheKeys;
-static NSString *mfDiagSample, *mfDiagSampleShape;
+static long mfDiagTraits, mfDiagGrown, mfDiagTooBig, mfDiagEmpty, mfDiagCacheKeys;
+static NSString *mfDiagSample;
 static NSMutableSet *mfDiagFactories;
 
-// Grows the visible key rect toward its slot. Returns the new rect (or `key` unchanged).
-static CGRect MFGrownRect(CGRect slot, CGRect key) {
-    if (CGRectIsEmpty(slot) || CGRectIsEmpty(key)) { mfDiagEmpty++; return key; }
-    if (MFNear(slot, key)) { mfDiagSame++; return key; }
-    if (!CGRectContainsRect(CGRectInset(slot, -0.5, -0.5), key)) { mfDiagNotInside++; return key; }
-    if (key.size.width > 200 || key.size.height > 80) { mfDiagTooBig++; return key; }
-    CGRect target = CGRectInset(slot, kMFKeyGapX / 2.0, kMFKeyGapY / 2.0);
-    CGRect grown = CGRectIntersection(CGRectUnion(key, target), CGRectInset(key, -kMFMaxGrowX, -kMFMaxGrowY));
-    if (CGRectIsNull(grown)) return key;
-    mfDiagGrown++;
-    return grown;
-}
+// Measured on Martin's 5s (mfdiag, 0.3.9): letter rows are 54 pt apart but each key's
+// slot is only 42 pt tall, and the drawn key sits inside it (e.g. slot 42x42 → key 36x38).
+// So most of the empty space is BETWEEN slots, and growing a key only inside its own
+// slot can't add more than ~2 pt. Keys now grow past their slot into that space:
+// 1.5 pt each side across (6 pt gaps → 3 pt) and 4 pt above and below (16 pt → 8 pt).
+// Only the drawing changes; the slots (where taps land) stay the same.
+static const CGFloat kMFGrowSide = 1.5;
+static const CGFloat kMFGrowUpDown = 4.0;
+static NSString *mfDiagAfter;
 
 static void MFGrowKey(UIKBRenderGeometry *g) {
     if (![g respondsToSelector:@selector(paddedFrame)] || ![g respondsToSelector:@selector(setPaddedFrame:)]) return;
     CGRect slot = g.frame, key = g.paddedFrame;
-    if (!mfDiagSample && key.size.width > 15 && key.size.width < 50)
+    BOOL sample = !mfDiagSample && key.size.width > 15 && key.size.width < 34;
+    if (sample)
         mfDiagSample = [NSString stringWithFormat:@"slot %@\nkey %@\ndisplay %@\nsymbol %@", NSStringFromCGRect(slot), NSStringFromCGRect(key),
                         NSStringFromCGRect(g.displayFrame), NSStringFromCGRect(g.symbolFrame)];
-    CGRect grown = MFGrownRect(slot, key);
-    if (MFNear(grown, key)) return;
-    BOOL displaySame = [g respondsToSelector:@selector(displayFrame)] && MFNear(g.displayFrame, key);
-    BOOL symbolSame = [g respondsToSelector:@selector(symbolFrame)] && MFNear(g.symbolFrame, key);
+    if (CGRectIsEmpty(key)) { mfDiagEmpty++; return; }
+    if (key.size.height > 60 || key.size.width > 220) { mfDiagTooBig++; return; } // not a normal key
+    static char grownTag;
+    if (objc_getAssociatedObject(g, &grownTag)) return; // never grow the same key twice
+    objc_setAssociatedObject(g, &grownTag, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    CGRect grown = CGRectInset(key, -kMFGrowSide, -kMFGrowUpDown);
+    if (grown.origin.y < 0) { grown.size.height += grown.origin.y; grown.origin.y = 0; } // stay inside the keyboard
     g.paddedFrame = grown;
-    if (displaySame) g.displayFrame = grown;
-    if (symbolSame) g.symbolFrame = grown;
+    if ([g respondsToSelector:@selector(displayFrame)] && [g respondsToSelector:@selector(setDisplayFrame:)])
+        g.displayFrame = CGRectUnion(g.displayFrame, grown);
+    mfDiagGrown++;
+    if (sample) mfDiagAfter = [NSString stringWithFormat:@"key %@\ndisplay %@", NSStringFromCGRect(grown), NSStringFromCGRect(g.displayFrame)];
 }
 
-@interface UIKBShape : NSObject
-- (CGRect)frame;
-@end
 
 %group BiggerKeys
 // iOS keeps finished key pictures in a shared image cache (UIKeyboardCache, backed by the
@@ -398,7 +389,7 @@ static void MFGrowKey(UIKBRenderGeometry *g) {
 // checks the cache whatever +[UIKeyboardCache enabled] says). Pictures made before
 // Bigger Keys was on would be reused forever, so the bigger keys get their own cache
 // names: iOS misses, draws the keys again (through the hook below) and stores them.
-static NSString *const kMFKeySuffix = @"|MFBigKeys2";
+static NSString *const kMFKeySuffix = @"|MFBigKeys3";
 static id MFSuffixKey(id key) {
     if (![key isKindOfClass:[NSString class]] || [key hasSuffix:kMFKeySuffix]) return key;
     return [key stringByAppendingString:kMFKeySuffix];
@@ -410,16 +401,10 @@ static id MFSuffixKeys(id keys) {
     return m;
 }
 
-// The source of every key's size: UIKBShape (frame = slot, paddedFrame = visible key).
-// Everything later (render geometry, popups) copies from here.
-%hook UIKBShape
-- (CGRect)paddedFrame {
-    CGRect key = %orig;
-    mfDiagShape++;
-    CGRect slot = [self frame];
-    if (!mfDiagSampleShape && key.size.width > 15 && key.size.width < 50)
-        mfDiagSampleShape = [NSString stringWithFormat:@"slot %@\nkey %@", NSStringFromCGRect(slot), NSStringFromCGRect(key)];
-    return MFGrownRect(slot, key);
+// Letters a bit bigger too (iOS draws them at 22 pt).
+%hook UIKBRenderFactoryiPhone
+- (double)stringKeyFontSize {
+    return round(%orig * 1.12);
 }
 %end
 
@@ -498,12 +483,12 @@ static NSMutableString *mfTyped;
 
 static void MFShowKeyboardReport(void) {
     NSString *msg = [NSString stringWithFormat:
-        @"App: %@\niOS %@\nBigger Keys: %@  Haptics: %@\n\nRender factories: %@\ntraitsForKey: %ld\nshape paddedFrame: %ld\ncacheKey: %ld\n\ngrown: %ld\nsame size: %ld\nnot inside slot: %ld\ntoo big: %ld\nempty: %ld\n\nShape sample:\n%@\n\nRender sample:\n%@",
+        @"App: %@\niOS %@\nBigger Keys: %@  Haptics: %@\n\nRender factories: %@\ntraitsForKey: %ld\ncacheKey: %ld\n\ngrown: %ld\ntoo big: %ld\nempty: %ld\n\nKey before:\n%@\n\nKey after:\n%@",
         [[NSProcessInfo processInfo] processName], [UIDevice currentDevice].systemVersion,
         mfBigKeys ? @"on" : @"off", mfKeyHaptics ? @"on" : @"off",
         [[mfDiagFactories allObjects] componentsJoinedByString:@", "] ?: @"none",
-        mfDiagTraits, mfDiagShape, mfDiagCacheKeys, mfDiagGrown, mfDiagSame, mfDiagNotInside, mfDiagTooBig, mfDiagEmpty,
-        mfDiagSampleShape ?: @"none", mfDiagSample ?: @"none"];
+        mfDiagTraits, mfDiagCacheKeys, mfDiagGrown, mfDiagTooBig, mfDiagEmpty,
+        mfDiagSample ?: @"none", mfDiagAfter ?: @"none"];
     UIAlertController *a = [UIAlertController alertControllerWithTitle:@"ModernFive keyboard report" message:msg preferredStyle:UIAlertControllerStyleAlert];
     [a addAction:[UIAlertAction actionWithTitle:@"Copy" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { [UIPasteboard generalPasteboard].string = msg; }]];
     [a addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleCancel handler:nil]];
