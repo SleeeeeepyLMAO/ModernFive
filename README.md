@@ -57,6 +57,7 @@ and LittleXS (binksalex / Ryan Nair).
 
 ## Changelog
 
+* **0.2.4** – iPhone X Mode polish (ideas and offsets from LittleXS on iOS 12): Home+Power screenshots restored (iOS swaps them to Side+Volume when there's "no home button"), Reachability no longer triggers from tiny bottom swipes, Control Center no longer glitches the status bar when it closes, and the Camera shutter bar sits above the home bar.
 * **0.2.3** – Original modern icon set for 25 apps (Phone, Messages, Safari, Camera, Photos, Settings, Mail, Music, Maps, Clock, Calendar, Notes, Calculator, Weather, App Store, Contacts, Reminders, FaceTime, Files, Health, Podcasts, Find My, Cydia, Filza).
 * **0.2.2** – Hotspot keep-alive only keeps the phone awake on an iPhone/iPad hotspot (setting), saving battery elsewhere.
 * **0.2.1** – Alerts dismiss themselves after 20 seconds; crash guard needs 4 quick restarts.

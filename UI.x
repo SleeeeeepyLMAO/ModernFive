@@ -104,6 +104,23 @@ static const CGFloat kMFBottomInset = 21.0;   // room for the home bar under app
 %end
 %end
 
+// Camera: lift the shutter bar and zoom control above the home bar so a swipe
+// on the shutter doesn't go home (offsets from LittleXS's camera fix).
+%group CameraFix
+%hook CAMBottomBar
+- (void)setFrame:(CGRect)frame {
+    frame.origin.y -= 40.0;
+    %orig(frame);
+}
+%end
+%hook CAMZoomControl
+- (void)setFrame:(CGRect)frame {
+    frame.origin.y -= 30.0;
+    %orig(frame);
+}
+%end
+%end
+
 #pragma mark - iPhone X status bar (time on the left, icons on the right)
 
 %group ModernStatusBar
@@ -162,6 +179,8 @@ static const CGFloat kMFBottomInset = 21.0;   // room for the home bar under app
             if (mfRoundedDock) %init(RoundedDock);
             if (mfBottomInset && mfHomeBar && %c(UIApplicationSceneSettings)) %init(BottomInset);
             if (mfKeyboardDock && %c(UIKeyboardImpl) && %c(UIKeyboardDockView)) %init(KeyboardDock);
+            if (mfHomeBar && [[[NSBundle mainBundle] bundleIdentifier] isEqualToString:@"com.apple.camera"]
+                && %c(CAMBottomBar) && %c(CAMZoomControl)) %init(CameraFix);
         }
 
         if (mfStatusBar && %c(UIStatusBar_Base) && %c(UIStatusBar_Modern)

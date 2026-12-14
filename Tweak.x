@@ -304,7 +304,9 @@ static void MFUpdateOverlay(void) {
 
 %hook SpringBoard
 - (void)applicationDidFinishLaunching:(id)application {
+    if (mfEnabled && mfNative) mfScreenshotComboFix = 2;
     %orig;
+    mfScreenshotComboFix = 0; // only touch what was set up during launch
     MFUpdateOverlay();
     MFKeepAliveConfigure(mfKeepAlive, mfAutoReconnect, mfHotspotOnly);
     if (mfTripped) {
@@ -522,6 +524,62 @@ static UIImage *MFCustomIcon(NSString *bundleID, UIImage *original) {
 %end
 %end
 
+#pragma mark - Home+Power screenshots in iPhone X Mode
+// With "no home button", iOS sets the screenshot shortcut to Side + Volume Up
+// (press types 104 = lock, 102/103 = volume). Right after SpringBoard starts,
+// swap that first set for Lock + Home (104, 101) and skip the duplicate click
+// shortcut that follows. Same technique as LittleXS's "original buttons" on iOS 12.
+
+static int mfScreenshotComboFix; // 2 = waiting for the press set, 1 = skip next click shortcut, 0 = done
+
+%group ScreenshotCombo
+%hook SBPressGestureRecognizer
+- (void)setAllowedPressTypes:(NSArray *)types {
+    if (mfScreenshotComboFix == 2 && [types isKindOfClass:[NSArray class]]
+        && [types isEqual:@[@104, @102, @103]]) {
+        mfScreenshotComboFix = 1;
+        %orig(@[@104, @101]);
+        return;
+    }
+    %orig;
+}
+%end
+
+%hook SBClickGestureRecognizer
+- (void)addShortcutWithPressTypes:(id)types {
+    if (mfScreenshotComboFix == 1) {
+        mfScreenshotComboFix = 0;
+        return;
+    }
+    %orig;
+}
+%end
+%end
+
+#pragma mark - iPhone X Mode polish (SpringBoard)
+
+// Reachability on a gesture phone triggers far too easily from the bottom edge;
+// LittleXS pins the swipe-down height to 100pt.
+%group NativeReachability
+%hook SBReachabilitySettings
+- (void)setSystemWideSwipeDownHeight:(double)height {
+    %orig(100.0);
+}
+%end
+%end
+
+// With the iPhone X status bar, Control Center's header "pocket" sits 20pt too
+// low on a 5s and the status bar glitches after closing CC (fix from LittleXS,
+// value for rounded corners on iOS 12.1+).
+%group CCStatusBarFix
+%hook CCUIHeaderPocketView
+- (void)setFrame:(CGRect)frame {
+    frame.origin.y = -20.0;
+    %orig(frame);
+}
+%end
+%end
+
 #pragma mark - Emergency off switch (volume buttons, no app needed)
 // Press Volume Up, Down, Up, Down, Up, Down within 4 seconds: ModernFive turns
 // itself off everywhere and resprings. Turn it back on in Settings → ModernFive.
@@ -647,11 +705,14 @@ static void MFPrefsChanged(CFNotificationCenterRef center, void *observer, CFStr
 
         if (mfNative) {
             if (%c(SBHomeHardwareButton) && %c(SBLockHardwareButton)) %init(OriginalButtons);
+            if (%c(SBPressGestureRecognizer) && %c(SBClickGestureRecognizer)) %init(ScreenshotCombo);
+            if (%c(SBReachabilitySettings)) %init(NativeReachability);
         } else {
             if (%c(SBCoverSheetSystemGesturesDelegate)) %init(TopRightCC);
             if (%c(SBControlCenterController)) %init(SwipeUpHome);
             if (%c(SBDockView)) %init(FloatingDock);
         }
+        if (MFPrefBool(@"modernStatusBar", YES) && %c(CCUIHeaderPocketView)) %init(CCStatusBarFix);
         if (%c(SBIconView)) %init(IconLabels);
         if (%c(SBApplicationIcon)) %init(CustomIcons);
     }
