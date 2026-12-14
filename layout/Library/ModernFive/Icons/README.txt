@@ -1,12 +1,16 @@
 Custom icons for ModernFive
 
-Put square PNG files here named after the app's bundle ID, for example:
+ModernFive ships with its own original icon set (25 icons) for the built-in
+apps plus Cydia and Filza. They're drawn by tools/make_icons.py in the source.
+
+To use your own icon for an app, put a square PNG named after the app's
+bundle ID in /var/mobile/Library/ModernFive/Icons (easiest with Filza),
+for example:
   com.apple.mobilesafari.png
   com.apple.MobileSMS.png
-  com.apple.mobilephone.png
+Icons there win over the ones in this folder. 180x180 or larger works best;
+ModernFive rounds the corners for you.
 
-180x180 or larger works best. ModernFive rounds the corners for you.
-
-You can also put them in /var/mobile/Library/ModernFive/Icons (easier to reach
-with Filza). Respring after adding icons. If an icon doesn't change, iOS is
-using its cached copy: run "uicache" in a terminal, then respring.
+Turn "Custom Icons" off in Settings > ModernFive to get Apple's icons back.
+Respring after changing icons. If an icon doesn't change, iOS is using its
+cached copy: run "uicache" in a terminal, then respring.

@@ -29,7 +29,7 @@ crashes; holding Volume Up does nothing on Freya's Tweak Injector.
 | Rounded screen corners | 4 corner-sized SpringBoard windows that ignore touches (`_ignoresHitTest`) | live |
 | Modern status bar | `UIStatusBar_Modern` + `_UIStatusBarVisualProvider_Split58` | app relaunch |
 | Hide icon labels | `SBIconView._labelView` | live |
-| Custom icons | `SBIcon getIconImage:` / `generateIconImage:` from `/var/mobile/Library/ModernFive/Icons/<bundle id>.png` | respring |
+| Custom icons | Built-in original icon set (25 apps, `tools/make_icons.py`); your own PNGs in `/var/mobile/Library/ModernFive/Icons/<bundle id>.png` win. Hooks `SBIcon getIconImage:` / `generateIconImage:` | respring |
 | Hotspot keep-alive | Power assertion so Wi-Fi stays awake when locked, DNS packet to the hotspot (172.20.10.1) every 20s, auto-rejoin via `SBWiFiManager`. "Only on iPhone Hotspot" (default) uses `SBWiFiManager isAssociatedToIOSHotspot` so ordinary Wi-Fi sleeps normally | live |
 | Classic mode | When iPhone X Mode is off: ModernFive's own home bar overlay, swipe-up-home via the Control Center grabber tongue, top-right Control Center via the cover sheet gesture, lifted floating dock | respring |
 
@@ -57,6 +57,7 @@ and LittleXS (binksalex / Ryan Nair).
 
 ## Changelog
 
+* **0.2.3** – Original modern icon set for 25 apps (Phone, Messages, Safari, Camera, Photos, Settings, Mail, Music, Maps, Clock, Calendar, Notes, Calculator, Weather, App Store, Contacts, Reminders, FaceTime, Files, Health, Podcasts, Find My, Cydia, Filza).
 * **0.2.2** – Hotspot keep-alive only keeps the phone awake on an iPhone/iPad hotspot (setting), saving battery elsewhere.
 * **0.2.1** – Alerts dismiss themselves after 20 seconds; crash guard needs 4 quick restarts.
 * **0.2.0** – iPhone X Mode: Apple's own gestures, home bar, app switcher, Control
