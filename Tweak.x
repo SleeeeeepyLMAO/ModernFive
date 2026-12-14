@@ -715,7 +715,7 @@ static BOOL mfHapticsWasOn;
 // whether the phone can vibrate at all (Settings > General > Accessibility > Vibration).
 extern void AudioServicesPlaySystemSoundWithVibration(unsigned int inSystemSoundID, id arg, NSDictionary *vibratePattern);
 static void MFTestBuzz(void) {
-    AudioServicesPlaySystemSoundWithVibration(4095, nil, @{ @"VibePattern": @[@YES, @50], @"Intensity": @1.0 });
+    AudioServicesPlaySystemSoundWithVibration(1352, nil, @{ @"VibePattern": @[@YES, @50], @"Intensity": @1.0 });
 }
 
 static void MFPrefsChanged(CFNotificationCenterRef center, void *observer, CFStringRef name,

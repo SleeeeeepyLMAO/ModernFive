@@ -186,6 +186,9 @@ static const CGFloat kMFBottomInset = 21.0;   // room for the home bar under app
 @end
 @interface _UIStatusBarDataCellularEntry : _UIStatusBarDataNetworkEntry
 @property (nonatomic) long long type;
+@property (nonatomic, copy) NSString *string;
+@property (nonatomic, copy) NSString *crossfadeString;
+@property (nonatomic, copy) NSString *badgeString;
 @end
 
 @interface _UIStatusBarStringView : UILabel
@@ -239,21 +242,36 @@ static void MFDraw5GUC(UILabel *label, CGRect rect) {
 
 %group Fake5G
 %hook _UIStatusBarData
+// Only entries that are actually in this update are changed. (0.3.3-0.3.6 added a
+// Wi-Fi and cellular entry to every update, even empty ones, which kept the status
+// bar busy.) The changed entry is made once per real entry and reused.
 - (id)wifiEntry {
     id real = %orig;
-    Class cls = %c(_UIStatusBarDataWifiEntry);
-    if (!real && !cls) return real;
-    return [(real ? [real class] : cls) disabledEntry]; // no Wi-Fi icon, ever
+    if (!real) return nil;
+    id fake = objc_getAssociatedObject(real, kMF5GKey);
+    if (!fake) {
+        fake = [[real class] disabledEntry]; // no Wi-Fi icon
+        if (fake) objc_setAssociatedObject(real, kMF5GKey, fake, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    return fake ?: real;
 }
 - (id)cellularEntry {
     _UIStatusBarDataCellularEntry *real = %orig;
-    _UIStatusBarDataCellularEntry *e = real ? [real copy] : [%c(_UIStatusBarDataCellularEntry) entry];
+    if (!real) return nil;
+    _UIStatusBarDataCellularEntry *e = objc_getAssociatedObject(real, kMF5GKey);
+    if (e) return e;
+    e = [real copy];
     if (!e) return real;
     e.enabled = YES;
     e.status = 5;            // 5 = connected
     e.displayRawValue = NO;
     e.displayValue = 4;      // full bars (the X-style bar has 4)
-    if (e.type == 0) e.type = 5; // any data type, so the type label shows; its text is replaced below
+    if (e.type == 0) e.type = 5; // any data type, so the type label shows; drawn as 5G UC below
+    // No carrier name (Control Center showed "No SIM 5G UC").
+    if ([e respondsToSelector:@selector(setString:)]) [e setString:@""];
+    if ([e respondsToSelector:@selector(setCrossfadeString:)]) [e setCrossfadeString:nil];
+    if ([e respondsToSelector:@selector(setBadgeString:)]) [e setBadgeString:nil];
+    objc_setAssociatedObject(real, kMF5GKey, e, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     return e;
 }
 %end
@@ -337,6 +355,15 @@ static void MFGrowKey(UIKBRenderGeometry *g) {
 }
 
 %group BiggerKeys
+// iOS keeps finished key pictures in a shared cache (UIKeyboardCache, backed by the
+// TextInput image cache) and reuses them instead of drawing the keys again, so a
+// change to how keys are drawn never shows. With the cache off, keys are drawn live.
+%hook UIKeyboardCache
++ (BOOL)enabled {
+    return NO;
+}
+%end
+
 %hook UIKBRenderFactory
 - (id)traitsForKey:(id)key onKeyplane:(id)keyplane {
     id traits = %orig;
@@ -346,6 +373,8 @@ static void MFGrowKey(UIKBRenderGeometry *g) {
 %end
 %end
 
+// Sound ID 1352 is "vibrate" like 4095, but it ignores Settings > Sounds > Vibrate
+// on Ring / Vibrate on Silent; with 4095 the phone stayed still on Martin's 5s.
 // The 5s has the older vibration motor (no Taptic Engine), so UIFeedbackGenerator does
 // nothing on it. iOS's own short-pulse call drives the motor for a few milliseconds instead
 // (same approach as the open-source tweaks legacyvibes and KeyTransition).
@@ -357,7 +386,7 @@ static void MFBuzz(void) {
     CFAbsoluteTime now = CFAbsoluteTimeGetCurrent();
     if (now - mfLastBuzz < 0.08) return; // one press = one buzz, even if several hooks fire
     mfLastBuzz = now;
-    AudioServicesPlaySystemSoundWithVibration(4095, nil, mfTapPattern);
+    AudioServicesPlaySystemSoundWithVibration(1352, nil, mfTapPattern);
 }
 
 // iOS versions name the touch-down method differently, so every known one is hooked

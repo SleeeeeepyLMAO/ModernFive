@@ -57,6 +57,7 @@ and LittleXS (binksalex / Ryan Nair).
 
 ## Changelog
 
+- **0.3.7**: Bigger Keys turns off the keyboard picture cache (iOS reused cached key pictures, so the new size never showed). Key Haptics and the test buzz use vibration ID 1352, which ignores the Vibrate on Ring/Silent switches. 5G UC no longer adds status bar data to every update (could keep SpringBoard busy) and hides the "No SIM" name in Control Center.
 - **0.3.6**: Bigger Keys fixed for real: iOS draws the key from its "padded frame" (the visible key) and "frame" is the whole slot, the opposite of what 0.3.4/0.3.5 assumed. Key Haptics pulse lengthened to 50 ms (shorter pulses are not felt on the 5s motor); turning Key Haptics on now buzzes once as a test.
 - **0.3.5**: Bigger Keys now changes how keys are drawn (0.3.4 changed a value the keyboard does not draw from). Key Haptics hooks every key touch-down method that exists on the phone. MC Status waits for a server that is already starting instead of showing "invalid_workload_state".
 - **0.3.4**: MC Status gets "Sign in using a computer" (sign in on your PC, scan a QR code with the 5s camera) because the iPhone 5s gets stuck on Minefort's Cloudflare check. 5G UC badge redrawn like Apple's (5G plus a tiny U over C). New Keyboard section: Bigger Keys and Key Haptics.
