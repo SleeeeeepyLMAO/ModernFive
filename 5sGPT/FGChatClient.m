@@ -98,7 +98,15 @@ NSString *FGCleanAnswer(NSString *raw) {
 didReceiveResponse:(NSURLResponse *)response completionHandler:(void (^)(NSURLSessionResponseDisposition))completionHandler {
     NSHTTPURLResponse *http = (NSHTTPURLResponse *)response;
     _status = [http isKindOfClass:[NSHTTPURLResponse class]] ? http.statusCode : 0;
-    NSString *type = [[http valueForHTTPHeaderField:@"Content-Type"] lowercaseString] ?: @"";
+    NSString *type = @"";
+    if ([http isKindOfClass:[NSHTTPURLResponse class]]) {
+        for (id key in http.allHeaderFields) {
+            if ([key isKindOfClass:[NSString class]] && [key caseInsensitiveCompare:@"Content-Type"] == NSOrderedSame) {
+                id v = http.allHeaderFields[key];
+                if ([v isKindOfClass:[NSString class]]) type = [v lowercaseString];
+            }
+        }
+    }
     _stream = (_status == 200 && [type containsString:@"event-stream"]);
     completionHandler(NSURLSessionResponseAllow);
 }
