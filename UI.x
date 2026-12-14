@@ -357,7 +357,7 @@ static NSMutableSet *mfDiagFactories;
 // slot can't add more than ~2 pt. Keys now grow past their slot into that space:
 // 1.5 pt each side across (6 pt gaps → 3 pt) and 4 pt above and below (16 pt → 8 pt).
 // Only the drawing changes; the slots (where taps land) stay the same.
-static const CGFloat kMFGrowSide = 1.5;
+static const CGFloat kMFGrowSide = 2.25; // 0.3.11: Martin asked for wider keys (6 pt gaps → 1.5 pt)
 static const CGFloat kMFGrowUpDown = 4.0;
 static NSString *mfDiagAfter;
 
@@ -389,7 +389,7 @@ static void MFGrowKey(UIKBRenderGeometry *g) {
 // checks the cache whatever +[UIKeyboardCache enabled] says). Pictures made before
 // Bigger Keys was on would be reused forever, so the bigger keys get their own cache
 // names: iOS misses, draws the keys again (through the hook below) and stores them.
-static NSString *const kMFKeySuffix = @"|MFBigKeys3";
+static NSString *const kMFKeySuffix = @"|MFBigKeys4";
 static id MFSuffixKey(id key) {
     if (![key isKindOfClass:[NSString class]] || [key hasSuffix:kMFKeySuffix]) return key;
     return [key stringByAppendingString:kMFKeySuffix];

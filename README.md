@@ -57,6 +57,7 @@ and LittleXS (binksalex / Ryan Nair).
 
 ## Changelog
 
+- **0.3.11**: Wider keys: 2.25 pt more on each side (thin 1.5 pt gaps).
 - **0.3.10**: Bigger Keys based on measurements from the phone (mfdiag): keys now grow past their slot into the space between rows (4 pt up and down, 1.5 pt each side) instead of only inside the slot (which allowed about 2 pt). Letters 12% bigger.
 - **0.3.9**: Bigger Keys also grows each key at its source (UIKBShape), which all later steps copy. New hidden report: type mfdiag in any text field to see what the keyboard hooks did on the phone.
 - **0.3.8**: Bigger Keys gives the bigger key pictures their own cache names, so iOS draws them fresh instead of reusing the small cached ones (the keyboard checks its image cache on every draw, even with caching "off"). Control Center shows "T-Mobile" next to 5G UC; other status bars are unchanged.
