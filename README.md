@@ -57,6 +57,7 @@ and LittleXS (binksalex / Ryan Nair).
 
 ## Changelog
 
+* **0.2.8** – Cydia now shows a proper info page (features, emergency off, tips).
 * **0.2.7** – New switch **Dynamic Island Look** (off by default): a black pill in the middle of the status bar like an iPhone 17. Looks only – iOS 12 has no Dynamic Island features.
 * **0.2.6** – New switch **One Less Icon Row** (off by default) for when the iPhone X dock crowds the icons on the 4-inch screen. Hotspot settings now explain the iPhone's *Maximize Compatibility* switch (2.4 GHz + WPA2 suits the 5s best).
 * **0.2.5** – New beta switch: **Lock Screen Flashlight & Camera** (the iPhone X lock screen buttons; tap to use). Off by default.
