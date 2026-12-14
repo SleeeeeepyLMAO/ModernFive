@@ -66,7 +66,7 @@ static int mfScreenshotComboFix; // Home+Power screenshot fix: 2 = waiting for t
 static NSString *MFRespringSignature(void) {
     NSMutableString *s = [NSMutableString string];
     for (NSString *k in @[@"enabled", @"safeModeTripped", @"nativeGestures", @"homeBar", @"bottomInset",
-                          @"keyboardDock", @"roundedDock", @"modernStatusBar", @"lockScreenButtons", @"reduceRows"]) {
+                          @"keyboardDock", @"roundedDock", @"modernStatusBar", @"lockScreenButtons", @"reduceRows", @"fasterAnimations"]) {
         BOOL fallback = !([k isEqualToString:@"safeModeTripped"] || [k isEqualToString:@"lockScreenButtons"] || [k isEqualToString:@"reduceRows"]);
         [s appendString:MFPrefBool(k, fallback) ? @"1" : @"0"];
     }
@@ -785,6 +785,34 @@ static void MFPrefsChanged(CFNotificationCenterRef center, void *observer, CFStr
     MFKeepAliveConfigure(mfKeepAlive, mfAutoReconnect, mfHotspotOnly);
 }
 
+#pragma mark - Faster Animations (SpringBoard only)
+// SpringBoard's own animations (folders, Control Center, Notification Center, banners,
+// app switcher, unlock) run 25% shorter. Only the *duration* is changed, inside
+// SpringBoard; apps, games and video keep their normal timing.
+static const double kMFAnimScale = 0.75;
+
+@interface BSAnimationSettings : NSObject
+- (double)duration;
+@end
+
+%group FasterAnimations
+%hook UIView
++ (void)animateWithDuration:(NSTimeInterval)d delay:(NSTimeInterval)delay options:(UIViewAnimationOptions)o animations:(void (^)(void))a completion:(void (^)(BOOL))c {
+    %orig(d * kMFAnimScale, delay * kMFAnimScale, o, a, c);
+}
++ (void)animateWithDuration:(NSTimeInterval)d delay:(NSTimeInterval)delay usingSpringWithDamping:(CGFloat)damp initialSpringVelocity:(CGFloat)v options:(UIViewAnimationOptions)o animations:(void (^)(void))a completion:(void (^)(BOOL))c {
+    %orig(d * kMFAnimScale, delay * kMFAnimScale, damp, v, o, a, c);
+}
++ (void)transitionWithView:(UIView *)view duration:(NSTimeInterval)d options:(UIViewAnimationOptions)o animations:(void (^)(void))a completion:(void (^)(BOOL))c {
+    %orig(view, d * kMFAnimScale, o, a, c);
+}
+%end
+// SpringBoard's settings-based animations (app open/close, unlock, switcher).
+%hook BSAnimationSettings
+- (double)duration { return %orig * kMFAnimScale; }
+%end
+%end
+
 %ctor {
     @autoreleasepool {
         BOOL guardTripped = MFCrashGuardTripped();
@@ -831,5 +859,6 @@ static void MFPrefsChanged(CFNotificationCenterRef center, void *observer, CFStr
             && %c(SBDashBoardQuickActionsView)) %init(LockScreenButtons);
         if (%c(SBIconView)) %init(IconLabels);
         if (%c(SBApplicationIcon)) %init(CustomIcons);
+        if (MFPrefBool(@"fasterAnimations", YES) && %c(BSAnimationSettings)) %init(FasterAnimations);
     }
 }

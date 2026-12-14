@@ -1,0 +1,11 @@
+#!/bin/sh
+# Before ModernFive is removed or upgraded: start every stopped service again
+# and stop the Speed Up helper.
+/usr/libexec/mfdebloat restore >/dev/null 2>&1 || true
+for lc in /bin/launchctl /usr/bin/launchctl /sbin/launchctl; do
+    if [ -x "$lc" ]; then
+        "$lc" unload /Library/LaunchDaemons/com.sleeeeeepylmao.modernfive.speed.plist >/dev/null 2>&1
+        break
+    fi
+done
+exit 0

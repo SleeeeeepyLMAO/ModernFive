@@ -261,6 +261,42 @@
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>footerText</key>
+			<string>Speed Up stops background services this 5s does not need: cellular-only extras (no SIM), Apple diagnostics and analytics uploads, software-update checks and downloads (helps you stay on 12.5.7), and heavy background work (photo analysis, Siri Suggestions, Tips, ads). Nothing is deleted or permanently disabled: it only lasts until the next reboot and is redone when you re-jailbreak, and turning it off starts everything again. Faster Animations makes SpringBoard animations (folders, Control Center, app switcher, opening and closing apps) 25% shorter; respring after changing it. Tip: Settings &gt; General &gt; Accessibility &gt; Reduce Transparency also helps a lot on the 5s.</string>
+			<key>label</key>
+			<string>Speed</string>
+		</dict>
+		<dict>
+			<key>PostNotification</key>
+			<string>com.sleeeeeepylmao.modernfive/prefs</string>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.sleeeeeepylmao.modernfive</string>
+			<key>key</key>
+			<string>debloat</string>
+			<key>label</key>
+			<string>Speed Up (stop unneeded services)</string>
+		</dict>
+		<dict>
+			<key>PostNotification</key>
+			<string>com.sleeeeeepylmao.modernfive/prefs</string>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.sleeeeeepylmao.modernfive</string>
+			<key>key</key>
+			<string>fasterAnimations</string>
+			<key>label</key>
+			<string>Faster Animations</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>footerText</key>
 			<string>Bigger Keys makes every key fill more of the space around it (thin gaps instead of wide ones); where your taps land stays the same. Key Haptics buzzes on every key press (the 5s has the older vibration motor, so it is a short buzz, not a Taptic tap). Turning Key Haptics on buzzes once as a test: if you feel nothing, turn on Settings &gt; General &gt; Accessibility &gt; Vibration. Reopen apps after changing. Better Auto-Correction turns auto-correct and spell check back on in apps that switch them off for normal writing (never for passwords, emails, web addresses or usernames), and offers to turn on Settings &gt; General &gt; Keyboard &gt; Auto-Correction if it is off.</string>
 			<key>label</key>
 			<string>Keyboard</string>

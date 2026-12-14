@@ -37,3 +37,12 @@ MCStatus_FRAMEWORKS = UIKit Foundation CoreGraphics QuartzCore UserNotifications
 MCStatus_CFLAGS = -fobjc-arc -Wno-deprecated-declarations
 
 include $(THEOS_MAKE_PATH)/application.mk
+
+# Root helper for the "Speed Up" switch (stops unneeded services for this boot only)
+TOOL_NAME = mfdebloat
+mfdebloat_FILES = Debloat/main.m
+mfdebloat_CFLAGS = -fobjc-arc
+mfdebloat_FRAMEWORKS = Foundation
+mfdebloat_INSTALL_PATH = /usr/libexec
+mfdebloat_CODESIGN_FLAGS = -SDebloat/entitlements.plist
+include $(THEOS_MAKE_PATH)/tool.mk

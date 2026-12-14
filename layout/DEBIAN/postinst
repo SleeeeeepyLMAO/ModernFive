@@ -6,4 +6,15 @@ fi
 # Forget the keyboard's saved key pictures so Bigger Keys draws fresh ones
 # (iOS rebuilds this cache by itself).
 rm -rf /var/mobile/Library/Caches/com.apple.keyboards/images 2>/dev/null || true
+# Speed Up helper: (re)start it so the setting applies now.
+chown root:wheel /Library/LaunchDaemons/com.sleeeeeepylmao.modernfive.speed.plist 2>/dev/null || true
+chmod 644 /Library/LaunchDaemons/com.sleeeeeepylmao.modernfive.speed.plist 2>/dev/null || true
+for lc in /bin/launchctl /usr/bin/launchctl /sbin/launchctl; do
+    if [ -x "$lc" ]; then
+        "$lc" unload /Library/LaunchDaemons/com.sleeeeeepylmao.modernfive.speed.plist >/dev/null 2>&1
+        "$lc" load /Library/LaunchDaemons/com.sleeeeeepylmao.modernfive.speed.plist >/dev/null 2>&1
+        break
+    fi
+done
+/usr/libexec/mfdebloat force >/dev/null 2>&1 || true
 exit 0
