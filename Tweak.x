@@ -58,6 +58,7 @@ static BOOL mfKeepAlive;
 static BOOL mfAutoReconnect;
 static BOOL mfHotspotOnly;
 static BOOL mfEmergencySwitch;
+static int mfScreenshotComboFix; // Home+Power screenshot fix: 2 = waiting for the press set, 1 = skip next click shortcut, 0 = done
 
 // Settings that only apply after a respring (they're read when a process starts).
 static NSString *MFRespringSignature(void) {
@@ -529,8 +530,6 @@ static UIImage *MFCustomIcon(NSString *bundleID, UIImage *original) {
 // (press types 104 = lock, 102/103 = volume). Right after SpringBoard starts,
 // swap that first set for Lock + Home (104, 101) and skip the duplicate click
 // shortcut that follows. Same technique as LittleXS's "original buttons" on iOS 12.
-
-static int mfScreenshotComboFix; // 2 = waiting for the press set, 1 = skip next click shortcut, 0 = done
 
 %group ScreenshotCombo
 %hook SBPressGestureRecognizer
