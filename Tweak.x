@@ -709,11 +709,23 @@ static void MFCrashGuardMarkStable(void) {
 #pragma mark - Live settings changes
 
 static NSString *mfLastAskedSignature;
+static BOOL mfHapticsWasOn;
+
+// Turning Key Haptics on buzzes once (the same pulse keys use), so it's easy to tell
+// whether the phone can vibrate at all (Settings > General > Accessibility > Vibration).
+extern void AudioServicesPlaySystemSoundWithVibration(unsigned int inSystemSoundID, id arg, NSDictionary *vibratePattern);
+static void MFTestBuzz(void) {
+    AudioServicesPlaySystemSoundWithVibration(4095, nil, @{ @"VibePattern": @[@YES, @50], @"Intensity": @1.0 });
+}
 
 static void MFPrefsChanged(CFNotificationCenterRef center, void *observer, CFStringRef name,
                            const void *object, CFDictionaryRef userInfo) {
     MFLoadPrefs();
+    BOOL hapticsOn = MFPrefBool(@"keyHaptics", YES);
+    BOOL justTurnedOn = hapticsOn && !mfHapticsWasOn;
+    mfHapticsWasOn = hapticsOn;
     dispatch_async(dispatch_get_main_queue(), ^{
+        if (justTurnedOn) MFTestBuzz();
         MFUpdateOverlay();
         [mfIconCache removeAllObjects];
 
@@ -738,6 +750,7 @@ static void MFPrefsChanged(CFNotificationCenterRef center, void *observer, CFStr
 
         MFLoadPrefs();
         mfLaunchSignature = MFRespringSignature();
+        mfHapticsWasOn = MFPrefBool(@"keyHaptics", YES);
         mfNative = mfEnabled && MFPrefBool(@"nativeGestures", YES);
         mfIconCache = [NSCache new];
 

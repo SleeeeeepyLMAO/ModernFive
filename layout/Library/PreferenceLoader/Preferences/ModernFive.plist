@@ -261,7 +261,7 @@
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>footerText</key>
-			<string>Bigger Keys grows every key into the empty space around it (thin gaps instead of wide ones); where your taps land stays the same. Key Haptics gives a short buzz on every key press (the 5s has the older vibration motor, so it feels like a tiny buzz, not a Taptic tap). Reopen apps after changing.</string>
+			<string>Bigger Keys makes every key fill more of the space around it (thin gaps instead of wide ones); where your taps land stays the same. Key Haptics buzzes on every key press (the 5s has the older vibration motor, so it is a short buzz, not a Taptic tap). Turning Key Haptics on buzzes once as a test: if you feel nothing, turn on Settings &gt; General &gt; Accessibility &gt; Vibration. Reopen apps after changing.</string>
 			<key>label</key>
 			<string>Keyboard</string>
 		</dict>

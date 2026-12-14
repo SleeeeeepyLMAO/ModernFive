@@ -13,6 +13,7 @@ TWEAK_NAME = ModernFive ModernFiveUI
 # floating dock, icon labels, custom icons, hotspot keep-alive
 ModernFive_FILES = Tweak.x HotspotKeeper.m
 ModernFive_CFLAGS = -fobjc-arc -Wno-deprecated-declarations
+ModernFive_FRAMEWORKS = UIKit AudioToolbox
 
 # Injected into every app (and SpringBoard): iPhone X Mode, status bar,
 # bottom space for the home bar, iPhone X keyboard, rounded dock/app switcher

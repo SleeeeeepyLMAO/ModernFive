@@ -292,33 +292,48 @@ static void MFDraw5GUC(UILabel *label, CGRect rect) {
 
 #pragma mark - Bigger keys + key haptics
 
-// How iOS draws a key: UIKBRenderFactory -traitsForKey:onKeyplane: makes a
-// UIKBRenderGeometry from the key's shape. Its "frame" is the key cap; its
-// "paddedFrame" is the whole area that catches the tap (cap + gap). Bigger Keys
-// grows the cap into that area, leaving thin gaps. Only the drawing changes, so
-// the layout and where taps land stay exactly the same.
+// How iOS draws a key (checked in Apple's UIKitCore code):
+//  - UIKBGeometry: paddedFrame = frame minus the key's padding. So "frame" is the
+//    whole slot (key + gap around it) and "paddedFrame" is the visible key.
+//  - UIKBRenderFactory -traitsForKey:onKeyplane: copies both into a UIKBRenderGeometry
+//    (displayFrame and symbolFrame start as copies of paddedFrame), and UIKBRenderer
+//    draws the key background from paddedFrame.
+// Bigger Keys grows the visible key toward its slot, leaving thin gaps. Taps are
+// matched against the slot, so where taps land doesn't change.
 @interface UIKBRenderGeometry : NSObject
 @property (nonatomic) CGRect frame;
 @property (nonatomic) CGRect paddedFrame;
+@property (nonatomic) CGRect displayFrame;
+@property (nonatomic) CGRect symbolFrame;
 @end
 @interface UIKBRenderTraits : NSObject
 @property (nonatomic, retain) UIKBRenderGeometry *geometry;
 @end
 
 static const CGFloat kMFKeyGapX = 4.0;  // space left between keys side by side
-static const CGFloat kMFKeyGapY = 7.0;  // space left between rows
-static const CGFloat kMFMaxGrowX = 2.5; // per side, so neighbours never touch
+static const CGFloat kMFKeyGapY = 8.0;  // space left between rows
+static const CGFloat kMFMaxGrowX = 2.0; // per side
 static const CGFloat kMFMaxGrowY = 5.0;
 
+static BOOL MFNear(CGRect a, CGRect b) {
+    return fabs(a.origin.x - b.origin.x) < 0.01 && fabs(a.origin.y - b.origin.y) < 0.01
+        && fabs(a.size.width - b.size.width) < 0.01 && fabs(a.size.height - b.size.height) < 0.01;
+}
+
 static void MFGrowKey(UIKBRenderGeometry *g) {
-    if (![g respondsToSelector:@selector(paddedFrame)] || ![g respondsToSelector:@selector(setFrame:)]) return;
-    CGRect f = g.frame, p = g.paddedFrame;
-    if (CGRectIsEmpty(f) || CGRectIsEmpty(p) || CGRectEqualToRect(f, p)) return;
-    if (!CGRectContainsRect(CGRectInset(p, -0.5, -0.5), f)) return;
-    if (f.size.width > 200 || f.size.height > 80) return; // not a normal key
-    CGRect grown = CGRectUnion(f, CGRectInset(p, kMFKeyGapX / 2.0, kMFKeyGapY / 2.0));
-    grown = CGRectIntersection(grown, CGRectInset(f, -kMFMaxGrowX, -kMFMaxGrowY));
-    if (!CGRectIsNull(grown) && !CGRectEqualToRect(grown, f)) g.frame = grown;
+    if (![g respondsToSelector:@selector(paddedFrame)] || ![g respondsToSelector:@selector(setPaddedFrame:)]) return;
+    CGRect slot = g.frame, key = g.paddedFrame;
+    if (CGRectIsEmpty(slot) || CGRectIsEmpty(key) || MFNear(slot, key)) return;
+    if (!CGRectContainsRect(CGRectInset(slot, -0.5, -0.5), key)) return; // not the usual key/slot pair
+    if (key.size.width > 200 || key.size.height > 80) return;            // not a normal key
+    CGRect target = CGRectInset(slot, kMFKeyGapX / 2.0, kMFKeyGapY / 2.0);
+    CGRect grown = CGRectIntersection(CGRectUnion(key, target), CGRectInset(key, -kMFMaxGrowX, -kMFMaxGrowY));
+    if (CGRectIsNull(grown) || MFNear(grown, key)) return;
+    BOOL displaySame = [g respondsToSelector:@selector(displayFrame)] && MFNear(g.displayFrame, key);
+    BOOL symbolSame = [g respondsToSelector:@selector(symbolFrame)] && MFNear(g.symbolFrame, key);
+    g.paddedFrame = grown;
+    if (displaySame) g.displayFrame = grown;
+    if (symbolSame) g.symbolFrame = grown;
 }
 
 %group BiggerKeys
@@ -340,7 +355,7 @@ static CFAbsoluteTime mfLastBuzz;
 
 static void MFBuzz(void) {
     CFAbsoluteTime now = CFAbsoluteTimeGetCurrent();
-    if (now - mfLastBuzz < 0.06) return; // one press = one buzz, even if several hooks fire
+    if (now - mfLastBuzz < 0.08) return; // one press = one buzz, even if several hooks fire
     mfLastBuzz = now;
     AudioServicesPlaySystemSoundWithVibration(4095, nil, mfTapPattern);
 }
@@ -361,7 +376,7 @@ static void MFHookIfPresent(Class cls, SEL sel, void *replacement, void **orig) 
 static void MFInstallKeyHaptics(void) {
     Class star = objc_getClass("UIKeyboardLayoutStar");
     if (!star) return;
-    mfTapPattern = @{ @"VibePattern": @[@YES, @30], @"Intensity": @1.0 };
+    mfTapPattern = @{ @"VibePattern": @[@YES, @50], @"Intensity": @1.0 }; // the 5s motor needs ~50 ms to be felt
     MFHookIfPresent(star, @selector(playKeyClickSoundOnDownForKey:), (void *)hk_clickDown, (void **)&orig_clickDown);
     MFHookIfPresent(star, @selector(touchDownWithKey:atPoint:executionContext:), (void *)hk_touchDown3, (void **)&orig_touchDown3);
     MFHookIfPresent(star, @selector(touchDownWithKey:withTouchInfo:atPoint:executionContext:), (void *)hk_touchDown4, (void **)&orig_touchDown4);
