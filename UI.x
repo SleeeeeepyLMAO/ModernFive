@@ -187,6 +187,9 @@ static const CGFloat kMFBottomInset = 21.0;   // room for the home bar under app
 @property (nonatomic) long long type;
 @end
 
+@interface _UIStatusBarStringView : UILabel
+@end
+
 static const void *kMF5GKey = &kMF5GKey;
 // The network-type label is given the text "5GU" so the status bar reserves room for
 // "5G" plus the badge; it is then drawn by hand: "5G" and a tiny U stacked over a tiny C,

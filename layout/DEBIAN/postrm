@@ -1,6 +1,8 @@
 #!/bin/sh
-# Make the 5sGPT icon appear on the home screen.
+# Make the 5sGPT and MC Status icons go away from the home screen.
 if [ -x /usr/bin/uicache ]; then
     su mobile -c "/usr/bin/uicache" >/dev/null 2>&1 || /usr/bin/uicache >/dev/null 2>&1 || true
 fi
+# Let the keyboard redraw its normal key pictures.
+rm -rf /var/mobile/Library/Caches/com.apple.keyboards/images 2>/dev/null || true
 exit 0
