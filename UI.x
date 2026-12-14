@@ -444,7 +444,7 @@ static id MFSuffixKeys(id keys) {
     id traits = %orig;
     mfDiagTraits++;
     if (!mfDiagFactories) mfDiagFactories = [NSMutableSet set];
-    [mfDiagFactories addObject:NSStringFromClass([self class])];
+    [mfDiagFactories addObject:NSStringFromClass(object_getClass(self))];
     if ([traits respondsToSelector:@selector(geometry)]) MFGrowKey([(UIKBRenderTraits *)traits geometry]);
     return traits;
 }
