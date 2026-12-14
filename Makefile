@@ -22,10 +22,16 @@ ModernFiveUI_CFLAGS = -fobjc-arc
 include $(THEOS_MAKE_PATH)/tweak.mk
 
 # 5sGPT: a chat app installed to /Applications/FiveSGPT.app (shows as "5sGPT")
-APPLICATION_NAME = FiveSGPT
+APPLICATION_NAME = FiveSGPT MCStatus
 FiveSGPT_FILES = $(wildcard 5sGPT/*.m)
 FiveSGPT_RESOURCE_DIRS = 5sGPT/Resources
 FiveSGPT_FRAMEWORKS = UIKit Foundation CoreGraphics QuartzCore
 FiveSGPT_CFLAGS = -fobjc-arc -Wno-deprecated-declarations
+
+# MC Status: live status of Minecraft servers (Punch, 2DMinecraft, any Java server)
+MCStatus_FILES = $(wildcard MCStatus/*.m)
+MCStatus_RESOURCE_DIRS = MCStatus/Resources
+MCStatus_FRAMEWORKS = UIKit Foundation CoreGraphics QuartzCore UserNotifications
+MCStatus_CFLAGS = -fobjc-arc -Wno-deprecated-declarations
 
 include $(THEOS_MAKE_PATH)/application.mk

@@ -57,6 +57,7 @@ and LittleXS (binksalex / Ryan Nair).
 
 ## Changelog
 
+* **0.3.1** – Adds **MC Status**: live status of Minecraft servers (starts with Punch and 2DMinecraft). Shows Online / Asleep (Minefort) / Offline, players with skin heads, MOTD colours, a 24-hour player graph, and optional "someone joined" alerts.
 * **0.3.0** – Adds **5sGPT**, a chat app on the home screen: ask anything or send photos to analyse, using free models with no sign-in (OVHcloud, LLM7, Pollinations) that automatically fall back to the next one when a model is busy or out of quota. The model list lives in `docs/5sgpt/models.json`, so it can be updated without a new build.
 * **0.2.8** – Cydia now shows a proper info page (features, emergency off, tips).
 * **0.2.7** – New switch **Dynamic Island Look** (off by default): a black pill in the middle of the status bar like an iPhone 17. Looks only – iOS 12 has no Dynamic Island features.
