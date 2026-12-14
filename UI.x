@@ -199,6 +199,16 @@ static const void *kMF5GKey = &kMF5GKey;
 // "5G" plus the badge; it is then drawn by hand: "5G" and a tiny U stacked over a tiny C,
 // like Apple's real 5G UC icon.
 static NSString *const kMF5GMarker = @"5GU";
+static NSString *const kMFCarrier = @"T-Mobile";
+
+// Control Center's status bar lives inside CCUIHeaderPocketView (ControlCenterUI).
+static BOOL MFInControlCenter(UIView *v) {
+    for (UIView *p = v; p; p = p.superview) {
+        NSString *n = NSStringFromClass([p class]);
+        if ([n hasPrefix:@"CCUI"] || [n rangeOfString:@"ControlCenter"].location != NSNotFound) return YES;
+    }
+    return v.window && [NSStringFromClass([v.window class]) rangeOfString:@"ControlCenter"].location != NSNotFound;
+}
 
 static UIFont *MFSmallUCFont(UIFont *base, CGFloat *letterCap, CGFloat *gap) {
     CGFloat cap = base.capHeight > 0 ? base.capHeight : base.pointSize * 0.7;
@@ -267,8 +277,8 @@ static void MFDraw5GUC(UILabel *label, CGRect rect) {
     e.displayRawValue = NO;
     e.displayValue = 4;      // full bars (the X-style bar has 4)
     if (e.type == 0) e.type = 5; // any data type, so the type label shows; drawn as 5G UC below
-    // No carrier name (Control Center showed "No SIM 5G UC").
-    if ([e respondsToSelector:@selector(setString:)]) [e setString:@""];
+    // Carrier name "T-Mobile" (instead of "No SIM"); it's only drawn in Control Center.
+    if ([e respondsToSelector:@selector(setString:)]) [e setString:kMFCarrier];
     if ([e respondsToSelector:@selector(setCrossfadeString:)]) [e setCrossfadeString:nil];
     if ([e respondsToSelector:@selector(setBadgeString:)]) [e setBadgeString:nil];
     objc_setAssociatedObject(real, kMF5GKey, e, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -299,7 +309,13 @@ static void MFDraw5GUC(UILabel *label, CGRect rect) {
 }
 - (void)drawTextInRect:(CGRect)rect {
     if (objc_getAssociatedObject(self, kMF5GKey)) { MFDraw5GUC((UILabel *)self, self.bounds); return; }
+    // "T-Mobile" shows only in Control Center; every other status bar stays as it was.
+    if ([((UILabel *)self).text isEqualToString:kMFCarrier] && !MFInControlCenter((UIView *)self)) return;
     %orig;
+}
+- (void)didMoveToWindow {
+    %orig;
+    if ([((UILabel *)self).text isEqualToString:kMFCarrier]) [(UIView *)self setNeedsDisplay];
 }
 - (void)applyStyleAttributes:(id)attrs {
     %orig; // new font / colour (light or dark bar): redraw the badge
@@ -355,12 +371,36 @@ static void MFGrowKey(UIKBRenderGeometry *g) {
 }
 
 %group BiggerKeys
-// iOS keeps finished key pictures in a shared cache (UIKeyboardCache, backed by the
-// TextInput image cache) and reuses them instead of drawing the keys again, so a
-// change to how keys are drawn never shows. With the cache off, keys are drawn live.
-%hook UIKeyboardCache
-+ (BOOL)enabled {
-    return NO;
+// iOS keeps finished key pictures in a shared image cache (UIKeyboardCache, backed by the
+// TextInput image cache) and looks them up by name on every draw (displayImagesForView:
+// checks the cache whatever +[UIKeyboardCache enabled] says). Pictures made before
+// Bigger Keys was on would be reused forever, so the bigger keys get their own cache
+// names: iOS misses, draws the keys again (through the hook below) and stores them.
+static NSString *const kMFKeySuffix = @"|MFBigKeys2";
+static id MFSuffixKey(id key) {
+    if (![key isKindOfClass:[NSString class]] || [key hasSuffix:kMFKeySuffix]) return key;
+    return [key stringByAppendingString:kMFKeySuffix];
+}
+static id MFSuffixKeys(id keys) {
+    if (![keys isKindOfClass:[NSDictionary class]]) return keys;
+    NSMutableDictionary *m = [NSMutableDictionary dictionaryWithCapacity:[keys count]];
+    [(NSDictionary *)keys enumerateKeysAndObjectsUsingBlock:^(id k, id v, BOOL *stop) { m[k] = MFSuffixKey(v); }];
+    return m;
+}
+
+%hook UIKBKeyplaneView
+- (id)cacheKey { return MFSuffixKey(%orig); }
+- (id)cacheKeysForRenderFlags:(id)flags { return MFSuffixKeys(%orig); }
+%end
+
+%hook UIKBKeyView
+- (id)cacheKey { return MFSuffixKey(%orig); }
+- (id)cacheKeysForRenderFlags:(id)flags { return MFSuffixKeys(%orig); }
+%end
+
+%hook UIKBRenderFactory
++ (id)cacheKeyForString:(id)string withRenderFlags:(long long)flags renderingContext:(id)ctx {
+    return MFSuffixKey(%orig);
 }
 %end
 
