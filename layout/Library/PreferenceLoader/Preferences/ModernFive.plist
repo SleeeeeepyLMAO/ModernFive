@@ -141,7 +141,7 @@
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>footerText</key>
-			<string>The status bar applies after you reopen an app. Rounded corners apply right away.</string>
+			<string>The status bar applies after you reopen an app. Rounded corners apply right away. Lock screen buttons (beta) need a respring; tap them once to use them (the 5s has no 3D Touch).</string>
 			<key>label</key>
 			<string>Look</string>
 		</dict>
@@ -172,6 +172,20 @@
 			<string>modernStatusBar</string>
 			<key>label</key>
 			<string>Modern Status Bar</string>
+		</dict>
+		<dict>
+			<key>PostNotification</key>
+			<string>com.sleeeeeepylmao.modernfive/prefs</string>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>default</key>
+			<false/>
+			<key>defaults</key>
+			<string>com.sleeeeeepylmao.modernfive</string>
+			<key>key</key>
+			<string>lockScreenButtons</string>
+			<key>label</key>
+			<string>Lock Screen Flashlight &amp; Camera (beta)</string>
 		</dict>
 		<dict>
 			<key>PostNotification</key>

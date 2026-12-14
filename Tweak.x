@@ -64,8 +64,8 @@ static int mfScreenshotComboFix; // Home+Power screenshot fix: 2 = waiting for t
 static NSString *MFRespringSignature(void) {
     NSMutableString *s = [NSMutableString string];
     for (NSString *k in @[@"enabled", @"safeModeTripped", @"nativeGestures", @"homeBar", @"bottomInset",
-                          @"keyboardDock", @"roundedDock", @"modernStatusBar"]) {
-        BOOL fallback = !([k isEqualToString:@"safeModeTripped"]);
+                          @"keyboardDock", @"roundedDock", @"modernStatusBar", @"lockScreenButtons"]) {
+        BOOL fallback = !([k isEqualToString:@"safeModeTripped"] || [k isEqualToString:@"lockScreenButtons"]);
         [s appendString:MFPrefBool(k, fallback) ? @"1" : @"0"];
     }
     return s;
@@ -578,6 +578,29 @@ static UIImage *MFCustomIcon(NSString *bundleID, UIImage *original) {
 %end
 %end
 
+#pragma mark - Lock screen flashlight & camera buttons (beta, off by default)
+// iOS 12 already has the iPhone X lock screen buttons; it only shows them when
+// the device "supports" them. The 5s has no 3D Touch, so a tap activates them
+// (LittleXS does the same). Apple's own layout is kept.
+
+@interface SBDashBoardQuickActionsView : UIView
+- (void)handleButtonPress:(id)button;
+@end
+
+%group LockScreenButtons
+%hook SBDashBoardQuickActionsViewController
++ (BOOL)deviceSupportsButtons {
+    return YES;
+}
+%end
+%hook SBDashBoardQuickActionsView
+- (void)handleButtonTouchBegan:(id)button {
+    if ([self respondsToSelector:@selector(handleButtonPress:)]) [self handleButtonPress:button];
+    else %orig;
+}
+%end
+%end
+
 #pragma mark - Emergency off switch (volume buttons, no app needed)
 // Press Volume Up, Down, Up, Down, Up, Down within 4 seconds: ModernFive turns
 // itself off everywhere and resprings. Turn it back on in Settings → ModernFive.
@@ -711,6 +734,8 @@ static void MFPrefsChanged(CFNotificationCenterRef center, void *observer, CFStr
             if (%c(SBDockView)) %init(FloatingDock);
         }
         if (MFPrefBool(@"modernStatusBar", YES) && %c(CCUIHeaderPocketView)) %init(CCStatusBarFix);
+        if (MFPrefBool(@"lockScreenButtons", NO) && %c(SBDashBoardQuickActionsViewController)
+            && %c(SBDashBoardQuickActionsView)) %init(LockScreenButtons);
         if (%c(SBIconView)) %init(IconLabels);
         if (%c(SBApplicationIcon)) %init(CustomIcons);
     }
