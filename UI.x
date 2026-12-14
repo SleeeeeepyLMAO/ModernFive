@@ -344,6 +344,7 @@ static void MFDraw5GUC(UILabel *label, CGRect rect) {
 @property (nonatomic, retain) UIKBRenderGeometry *geometry;
 @end
 
+static BOOL MFNear(CGRect a, CGRect b);
 static const CGFloat kMFKeyGapX = 4.0;  // space left between keys side by side
 static const CGFloat kMFKeyGapY = 8.0;  // space left between rows
 static const CGFloat kMFMaxGrowX = 2.0; // per side
@@ -354,21 +355,42 @@ static BOOL MFNear(CGRect a, CGRect b) {
         && fabs(a.size.width - b.size.width) < 0.01 && fabs(a.size.height - b.size.height) < 0.01;
 }
 
+// What the keyboard hooks did in this app, for the "mfdiag" report.
+static long mfDiagTraits, mfDiagShape, mfDiagGrown, mfDiagSame, mfDiagNotInside, mfDiagTooBig, mfDiagEmpty, mfDiagCacheKeys;
+static NSString *mfDiagSample, *mfDiagSampleShape;
+static NSMutableSet *mfDiagFactories;
+
+// Grows the visible key rect toward its slot. Returns the new rect (or `key` unchanged).
+static CGRect MFGrownRect(CGRect slot, CGRect key) {
+    if (CGRectIsEmpty(slot) || CGRectIsEmpty(key)) { mfDiagEmpty++; return key; }
+    if (MFNear(slot, key)) { mfDiagSame++; return key; }
+    if (!CGRectContainsRect(CGRectInset(slot, -0.5, -0.5), key)) { mfDiagNotInside++; return key; }
+    if (key.size.width > 200 || key.size.height > 80) { mfDiagTooBig++; return key; }
+    CGRect target = CGRectInset(slot, kMFKeyGapX / 2.0, kMFKeyGapY / 2.0);
+    CGRect grown = CGRectIntersection(CGRectUnion(key, target), CGRectInset(key, -kMFMaxGrowX, -kMFMaxGrowY));
+    if (CGRectIsNull(grown)) return key;
+    mfDiagGrown++;
+    return grown;
+}
+
 static void MFGrowKey(UIKBRenderGeometry *g) {
     if (![g respondsToSelector:@selector(paddedFrame)] || ![g respondsToSelector:@selector(setPaddedFrame:)]) return;
     CGRect slot = g.frame, key = g.paddedFrame;
-    if (CGRectIsEmpty(slot) || CGRectIsEmpty(key) || MFNear(slot, key)) return;
-    if (!CGRectContainsRect(CGRectInset(slot, -0.5, -0.5), key)) return; // not the usual key/slot pair
-    if (key.size.width > 200 || key.size.height > 80) return;            // not a normal key
-    CGRect target = CGRectInset(slot, kMFKeyGapX / 2.0, kMFKeyGapY / 2.0);
-    CGRect grown = CGRectIntersection(CGRectUnion(key, target), CGRectInset(key, -kMFMaxGrowX, -kMFMaxGrowY));
-    if (CGRectIsNull(grown) || MFNear(grown, key)) return;
+    if (!mfDiagSample && key.size.width > 15 && key.size.width < 50)
+        mfDiagSample = [NSString stringWithFormat:@"slot %@\nkey %@\ndisplay %@\nsymbol %@", NSStringFromCGRect(slot), NSStringFromCGRect(key),
+                        NSStringFromCGRect(g.displayFrame), NSStringFromCGRect(g.symbolFrame)];
+    CGRect grown = MFGrownRect(slot, key);
+    if (MFNear(grown, key)) return;
     BOOL displaySame = [g respondsToSelector:@selector(displayFrame)] && MFNear(g.displayFrame, key);
     BOOL symbolSame = [g respondsToSelector:@selector(symbolFrame)] && MFNear(g.symbolFrame, key);
     g.paddedFrame = grown;
     if (displaySame) g.displayFrame = grown;
     if (symbolSame) g.symbolFrame = grown;
 }
+
+@interface UIKBShape : NSObject
+- (CGRect)frame;
+@end
 
 %group BiggerKeys
 // iOS keeps finished key pictures in a shared image cache (UIKeyboardCache, backed by the
@@ -388,8 +410,21 @@ static id MFSuffixKeys(id keys) {
     return m;
 }
 
+// The source of every key's size: UIKBShape (frame = slot, paddedFrame = visible key).
+// Everything later (render geometry, popups) copies from here.
+%hook UIKBShape
+- (CGRect)paddedFrame {
+    CGRect key = %orig;
+    mfDiagShape++;
+    CGRect slot = [self frame];
+    if (!mfDiagSampleShape && key.size.width > 15 && key.size.width < 50)
+        mfDiagSampleShape = [NSString stringWithFormat:@"slot %@\nkey %@", NSStringFromCGRect(slot), NSStringFromCGRect(key)];
+    return MFGrownRect(slot, key);
+}
+%end
+
 %hook UIKBKeyplaneView
-- (id)cacheKey { return MFSuffixKey(%orig); }
+- (id)cacheKey { mfDiagCacheKeys++; return MFSuffixKey(%orig); }
 - (id)cacheKeysForRenderFlags:(id)flags { return MFSuffixKeys(%orig); }
 %end
 
@@ -407,6 +442,9 @@ static id MFSuffixKeys(id keys) {
 %hook UIKBRenderFactory
 - (id)traitsForKey:(id)key onKeyplane:(id)keyplane {
     id traits = %orig;
+    mfDiagTraits++;
+    if (!mfDiagFactories) mfDiagFactories = [NSMutableSet set];
+    [mfDiagFactories addObject:NSStringFromClass([self class])];
     if ([traits respondsToSelector:@selector(geometry)]) MFGrowKey([(UIKBRenderTraits *)traits geometry]);
     return traits;
 }
@@ -451,6 +489,45 @@ static void MFInstallKeyHaptics(void) {
     MFHookIfPresent(star, @selector(touchDownWithKey:withTouchInfo:atPoint:executionContext:), (void *)hk_touchDown4, (void **)&orig_touchDown4);
 }
 
+#pragma mark - "mfdiag" keyboard report
+// Type mfdiag in any text field: an alert shows what the keyboard hooks did in this app.
+@interface UIKeyboardImpl : UIView
+- (void)insertText:(NSString *)text;
+@end
+static NSMutableString *mfTyped;
+
+static void MFShowKeyboardReport(void) {
+    NSString *msg = [NSString stringWithFormat:
+        @"App: %@\niOS %@\nBigger Keys: %@  Haptics: %@\n\nRender factories: %@\ntraitsForKey: %ld\nshape paddedFrame: %ld\ncacheKey: %ld\n\ngrown: %ld\nsame size: %ld\nnot inside slot: %ld\ntoo big: %ld\nempty: %ld\n\nShape sample:\n%@\n\nRender sample:\n%@",
+        [[NSProcessInfo processInfo] processName], [UIDevice currentDevice].systemVersion,
+        mfBigKeys ? @"on" : @"off", mfKeyHaptics ? @"on" : @"off",
+        [[mfDiagFactories allObjects] componentsJoinedByString:@", "] ?: @"none",
+        mfDiagTraits, mfDiagShape, mfDiagCacheKeys, mfDiagGrown, mfDiagSame, mfDiagNotInside, mfDiagTooBig, mfDiagEmpty,
+        mfDiagSampleShape ?: @"none", mfDiagSample ?: @"none"];
+    UIAlertController *a = [UIAlertController alertControllerWithTitle:@"ModernFive keyboard report" message:msg preferredStyle:UIAlertControllerStyleAlert];
+    [a addAction:[UIAlertAction actionWithTitle:@"Copy" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { [UIPasteboard generalPasteboard].string = msg; }]];
+    [a addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleCancel handler:nil]];
+    UIViewController *top = [UIApplication sharedApplication].keyWindow.rootViewController;
+    while (top.presentedViewController) top = top.presentedViewController;
+    [top presentViewController:a animated:YES completion:nil];
+}
+
+%group KeyboardReport
+%hook UIKeyboardImpl
+- (void)insertText:(NSString *)text {
+    %orig;
+    if (![text isKindOfClass:[NSString class]]) return;
+    if (!mfTyped) mfTyped = [NSMutableString string];
+    [mfTyped appendString:text];
+    if (mfTyped.length > 12) [mfTyped deleteCharactersInRange:NSMakeRange(0, mfTyped.length - 12)];
+    if ([[mfTyped lowercaseString] hasSuffix:@"mfdiag"]) {
+        [mfTyped setString:@""];
+        dispatch_async(dispatch_get_main_queue(), ^{ MFShowKeyboardReport(); });
+    }
+}
+%end
+%end
+
 %ctor {
     @autoreleasepool {
         if (!MFPrefBool(@"enabled", YES)) return;
@@ -487,5 +564,6 @@ static void MFInstallKeyHaptics(void) {
         if (mfBigKeys && %c(UIKBRenderFactory) && [%c(UIKBRenderFactory) instancesRespondToSelector:@selector(traitsForKey:onKeyplane:)])
             %init(BiggerKeys);
         if (mfKeyHaptics) MFInstallKeyHaptics();
+        if (%c(UIKeyboardImpl) && [%c(UIKeyboardImpl) instancesRespondToSelector:@selector(insertText:)]) %init(KeyboardReport);
     }
 }

@@ -57,6 +57,7 @@ and LittleXS (binksalex / Ryan Nair).
 
 ## Changelog
 
+- **0.3.9**: Bigger Keys also grows each key at its source (UIKBShape), which all later steps copy. New hidden report: type mfdiag in any text field to see what the keyboard hooks did on the phone.
 - **0.3.8**: Bigger Keys gives the bigger key pictures their own cache names, so iOS draws them fresh instead of reusing the small cached ones (the keyboard checks its image cache on every draw, even with caching "off"). Control Center shows "T-Mobile" next to 5G UC; other status bars are unchanged.
 - **0.3.7**: Bigger Keys turns off the keyboard picture cache (iOS reused cached key pictures, so the new size never showed). Key Haptics and the test buzz use vibration ID 1352, which ignores the Vibrate on Ring/Silent switches. 5G UC no longer adds status bar data to every update (could keep SpringBoard busy) and hides the "No SIM" name in Control Center.
 - **0.3.6**: Bigger Keys fixed for real: iOS draws the key from its "padded frame" (the visible key) and "frame" is the whole slot, the opposite of what 0.3.4/0.3.5 assumed. Key Haptics pulse lengthened to 50 ms (shorter pulses are not felt on the 5s motor); turning Key Haptics on now buzzes once as a test.
