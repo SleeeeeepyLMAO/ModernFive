@@ -307,7 +307,6 @@ static void MFUpdateOverlay(void) {
 - (void)applicationDidFinishLaunching:(id)application {
     if (mfEnabled && mfNative) mfScreenshotComboFix = 2;
     %orig;
-    mfScreenshotComboFix = 0; // only touch what was set up during launch
     MFUpdateOverlay();
     MFKeepAliveConfigure(mfKeepAlive, mfAutoReconnect, mfHotspotOnly);
     if (mfTripped) {
