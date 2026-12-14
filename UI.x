@@ -14,6 +14,7 @@
 #import <UIKit/UIKit.h>
 #import "Prefs.h"
 #import <objc/runtime.h>
+#import <substrate.h>
 
 static BOOL mfNative;
 static BOOL mfHomeBar;
@@ -291,13 +292,17 @@ static void MFDraw5GUC(UILabel *label, CGRect rect) {
 
 #pragma mark - Bigger keys + key haptics
 
-// iOS draws each key smaller than the area that actually catches the tap (its
-// "padded frame"); the rest is gap. Bigger Keys grows every key into that area,
-// leaving thin gaps, so keys get noticeably taller and a bit wider while the
-// layout (and where taps land) stays exactly the same.
-@interface UIKBTree : NSObject
-- (BOOL)isLeafType;
-- (CGRect)paddedFrame;
+// How iOS draws a key: UIKBRenderFactory -traitsForKey:onKeyplane: makes a
+// UIKBRenderGeometry from the key's shape. Its "frame" is the key cap; its
+// "paddedFrame" is the whole area that catches the tap (cap + gap). Bigger Keys
+// grows the cap into that area, leaving thin gaps. Only the drawing changes, so
+// the layout and where taps land stay exactly the same.
+@interface UIKBRenderGeometry : NSObject
+@property (nonatomic) CGRect frame;
+@property (nonatomic) CGRect paddedFrame;
+@end
+@interface UIKBRenderTraits : NSObject
+@property (nonatomic, retain) UIKBRenderGeometry *geometry;
 @end
 
 static const CGFloat kMFKeyGapX = 4.0;  // space left between keys side by side
@@ -305,34 +310,62 @@ static const CGFloat kMFKeyGapY = 7.0;  // space left between rows
 static const CGFloat kMFMaxGrowX = 2.5; // per side, so neighbours never touch
 static const CGFloat kMFMaxGrowY = 5.0;
 
-%group BiggerKeys
-%hook UIKBTree
-- (CGRect)frame {
-    CGRect f = %orig;
-    if (CGRectIsEmpty(f) || ![self isLeafType]) return f;
-    CGRect p = [self paddedFrame];
-    if (CGRectIsEmpty(p) || CGRectEqualToRect(p, f) || !CGRectContainsRect(CGRectInset(p, -0.5, -0.5), f)) return f;
-    CGRect target = CGRectInset(p, kMFKeyGapX / 2.0, kMFKeyGapY / 2.0);
-    CGRect grown = CGRectUnion(f, target);
+static void MFGrowKey(UIKBRenderGeometry *g) {
+    if (![g respondsToSelector:@selector(paddedFrame)] || ![g respondsToSelector:@selector(setFrame:)]) return;
+    CGRect f = g.frame, p = g.paddedFrame;
+    if (CGRectIsEmpty(f) || CGRectIsEmpty(p) || CGRectEqualToRect(f, p)) return;
+    if (!CGRectContainsRect(CGRectInset(p, -0.5, -0.5), f)) return;
+    if (f.size.width > 200 || f.size.height > 80) return; // not a normal key
+    CGRect grown = CGRectUnion(f, CGRectInset(p, kMFKeyGapX / 2.0, kMFKeyGapY / 2.0));
     grown = CGRectIntersection(grown, CGRectInset(f, -kMFMaxGrowX, -kMFMaxGrowY));
-    return CGRectIsNull(grown) ? f : grown;
+    if (!CGRectIsNull(grown) && !CGRectEqualToRect(grown, f)) g.frame = grown;
+}
+
+%group BiggerKeys
+%hook UIKBRenderFactory
+- (id)traitsForKey:(id)key onKeyplane:(id)keyplane {
+    id traits = %orig;
+    if ([traits respondsToSelector:@selector(geometry)]) MFGrowKey([(UIKBRenderTraits *)traits geometry]);
+    return traits;
 }
 %end
 %end
 
 // The 5s has the older vibration motor (no Taptic Engine), so UIFeedbackGenerator does
-// nothing on it. iOS's own short-pulse call drives the motor for a few milliseconds instead.
+// nothing on it. iOS's own short-pulse call drives the motor for a few milliseconds instead
+// (same approach as the open-source tweaks legacyvibes and KeyTransition).
 extern void AudioServicesPlaySystemSoundWithVibration(unsigned int inSystemSoundID, id arg, NSDictionary *vibratePattern);
 static NSDictionary *mfTapPattern;
+static CFAbsoluteTime mfLastBuzz;
 
-%group KeyHaptics
-%hook UIKeyboardLayoutStar
-- (void)touchDownWithKey:(id)key atPoint:(CGPoint)point executionContext:(id)ctx {
-    %orig;
-    if (key) AudioServicesPlaySystemSoundWithVibration(4095, nil, mfTapPattern);
+static void MFBuzz(void) {
+    CFAbsoluteTime now = CFAbsoluteTimeGetCurrent();
+    if (now - mfLastBuzz < 0.06) return; // one press = one buzz, even if several hooks fire
+    mfLastBuzz = now;
+    AudioServicesPlaySystemSoundWithVibration(4095, nil, mfTapPattern);
 }
-%end
-%end
+
+// iOS versions name the touch-down method differently, so every known one is hooked
+// if it exists (checked at runtime, nothing is hooked blindly).
+static void (*orig_clickDown)(id, SEL, id);
+static void hk_clickDown(id self, SEL _cmd, id key) { if (key) MFBuzz(); orig_clickDown(self, _cmd, key); }
+static void (*orig_touchDown3)(id, SEL, id, CGPoint, id);
+static void hk_touchDown3(id self, SEL _cmd, id key, CGPoint pt, id ctx) { if (key) MFBuzz(); orig_touchDown3(self, _cmd, key, pt, ctx); }
+static void (*orig_touchDown4)(id, SEL, id, id, CGPoint, id);
+static void hk_touchDown4(id self, SEL _cmd, id key, id info, CGPoint pt, id ctx) { if (key) MFBuzz(); orig_touchDown4(self, _cmd, key, info, pt, ctx); }
+
+static void MFHookIfPresent(Class cls, SEL sel, void *replacement, void **orig) {
+    if (cls && class_getInstanceMethod(cls, sel)) MSHookMessageEx(cls, sel, (IMP)replacement, (IMP *)orig);
+}
+
+static void MFInstallKeyHaptics(void) {
+    Class star = objc_getClass("UIKeyboardLayoutStar");
+    if (!star) return;
+    mfTapPattern = @{ @"VibePattern": @[@YES, @30], @"Intensity": @1.0 };
+    MFHookIfPresent(star, @selector(playKeyClickSoundOnDownForKey:), (void *)hk_clickDown, (void **)&orig_clickDown);
+    MFHookIfPresent(star, @selector(touchDownWithKey:atPoint:executionContext:), (void *)hk_touchDown3, (void **)&orig_touchDown3);
+    MFHookIfPresent(star, @selector(touchDownWithKey:withTouchInfo:atPoint:executionContext:), (void *)hk_touchDown4, (void **)&orig_touchDown4);
+}
 
 %ctor {
     @autoreleasepool {
@@ -367,11 +400,8 @@ static NSDictionary *mfTapPattern;
                 && %c(_UIStatusBarCellularItem) && %c(_UIStatusBarStringView)) %init(Fake5G);
         }
 
-        if (mfBigKeys && %c(UIKBTree)) %init(BiggerKeys);
-        if (mfKeyHaptics && %c(UIKeyboardLayoutStar)
-            && [%c(UIKeyboardLayoutStar) instancesRespondToSelector:@selector(touchDownWithKey:atPoint:executionContext:)]) {
-            mfTapPattern = @{ @"VibePattern": @[@YES, @28], @"Intensity": @0.9 };
-            %init(KeyHaptics);
-        }
+        if (mfBigKeys && %c(UIKBRenderFactory) && [%c(UIKBRenderFactory) instancesRespondToSelector:@selector(traitsForKey:onKeyplane:)])
+            %init(BiggerKeys);
+        if (mfKeyHaptics) MFInstallKeyHaptics();
     }
 }

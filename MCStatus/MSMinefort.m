@@ -269,7 +269,7 @@ static id MFParseRPC(NSData *data, NSInteger wantID) {
 - (void)ensureSession:(void (^)(NSString *error))done {
     if (_mcpSession) { done(nil); return; }
     NSDictionary *init = @{ @"protocolVersion": @"2025-06-18", @"capabilities": @{},
-                            @"clientInfo": @{ @"name": @"MC Status", @"version": @"0.3.4" } };
+                            @"clientInfo": @{ @"name": @"MC Status", @"version": @"0.3.5" } };
     __weak MSMinefort *weakSelf = self;
     [self rpc:@"initialize" params:init timeout:30 retried:NO done:^(NSDictionary *result, NSString *error) {
         if (error) { done(error); return; }
@@ -342,12 +342,48 @@ static NSString *MFRequestID(NSString *text) {
             if (!workload) { finish([NSString stringWithFormat:@"Your Minefort account has no server called \"%@\". Only servers you own or manage can be started.", sub]); return; }
             progress(@"Waking up…");
             [weakSelf tool:@"power" args:@{ @"workload": workload, @"action": @"start", @"wait": @YES } timeout:75 done:^(NSString *text, NSString *e2) {
-                if (e2) { finish(e2); return; }
+                if (e2) {
+                    // "invalid_workload_state": Minefort won't start it because it isn't stopped/asleep
+                    // right now – usually it is already starting (or already online). Watch it instead.
+                    if ([e2 rangeOfString:@"invalid_workload_state" options:NSCaseInsensitiveSearch].location != NSNotFound
+                        || [e2 rangeOfString:@"already" options:NSCaseInsensitiveSearch].location != NSNotFound)
+                        [weakSelf watch:workload attempt:0 progress:progress done:finish];
+                    else finish(e2);
+                    return;
+                }
                 NSString *reqID = MFRequestID(text);
                 if (!reqID) { finish(nil); return; }
                 [weakSelf poll:reqID attempt:1 progress:progress done:finish];
             }];
         }];
+    }];
+}
+
+// Reads the server's state from list_workloads ("Punch  id=…  Paper  online  server  role=owner").
+static NSString *MFStateOf(NSString *list, NSString *workload) {
+    for (NSString *line in [list componentsSeparatedByString:@"\n"]) {
+        if ([line rangeOfString:workload options:NSCaseInsensitiveSearch].location == NSNotFound) continue;
+        for (NSString *word in [line componentsSeparatedByCharactersInSet:[NSCharacterSet whitespaceCharacterSet]]) {
+            NSString *w = [word lowercaseString];
+            if ([@[@"online", @"offline", @"starting", @"stopping", @"stopped", @"asleep", @"sleeping", @"waking", @"booting", @"backup", @"restoring"] containsObject:w]) return w;
+        }
+    }
+    return nil;
+}
+
+- (void)watch:(NSString *)workload attempt:(NSInteger)n progress:(void (^)(NSString *))progress done:(void (^)(NSString *))done {
+    __weak MSMinefort *weakSelf = self;
+    [self tool:@"list_workloads" args:@{} timeout:30 done:^(NSString *list, NSString *e) {
+        NSString *state = list ? MFStateOf(list, workload) : nil;
+        if ([state isEqualToString:@"online"]) { done(nil); return; }
+        if (n >= 18) { // about 3 minutes
+            done([NSString stringWithFormat:@"Minefort won't start it right now (it says the server is %@). It may be stopping, backing up or busy – try again in a minute.", state ?: @"busy"]);
+            return;
+        }
+        progress(state ? [NSString stringWithFormat:@"Already %@… waiting", [state isEqualToString:@"offline"] ? @"busy" : state] : @"Waiting for Minefort…");
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(10 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            [weakSelf watch:workload attempt:n + 1 progress:progress done:done];
+        });
     }];
 }
 
