@@ -4,6 +4,7 @@
 
 #import <UIKit/UIKit.h>
 #import <objc/runtime.h>
+#import <dlfcn.h>
 #import "Prefs.h"
 #import "HotspotKeeper.h"
 
@@ -710,6 +711,45 @@ static void MFCrashGuardMarkStable(void) {
 
 static NSString *mfLastAskedSignature;
 static BOOL mfHapticsWasOn;
+static BOOL mfBetterACWasOn;
+
+// Better Auto-Correction: if the system's own switches are off, offer (once) to turn
+// them on. Nothing changes unless Martin taps "Turn On".
+@interface TIPreferencesController : NSObject
++ (instancetype)sharedPreferencesController;
+- (id)valueForPreferenceKey:(NSString *)key;
+- (void)setValue:(id)value forPreferenceKey:(NSString *)key;
+- (void)synchronizePreferences;
+@end
+static NSArray *MFACKeys(void) { return @[@"KeyboardAutocorrection", @"KeyboardPrediction", @"KeyboardCheckSpelling"]; }
+static TIPreferencesController *MFTIPrefs(void) {
+    Class c = objc_getClass("TIPreferencesController");
+    if (!c) { dlopen("/System/Library/PrivateFrameworks/TextInput.framework/TextInput", RTLD_LAZY); c = objc_getClass("TIPreferencesController"); }
+    TIPreferencesController *tc = c ? [c sharedPreferencesController] : nil;
+    return [tc respondsToSelector:@selector(valueForPreferenceKey:)] ? tc : nil;
+}
+static void MFCheckAutocorrect(BOOL evenIfAsked) {
+    if (!MFPrefBool(@"betterAutocorrect", YES)) return;
+    if (!evenIfAsked && MFPrefBool(@"autocorrectAsked", NO)) return;
+    TIPreferencesController *tc = MFTIPrefs();
+    if (!tc) return;
+    NSMutableArray *off = [NSMutableArray array];
+    NSDictionary *names = @{ @"KeyboardAutocorrection": @"Auto-Correction", @"KeyboardPrediction": @"Predictive", @"KeyboardCheckSpelling": @"Check Spelling" };
+    for (NSString *k in MFACKeys()) {
+        id v = [tc valueForPreferenceKey:k];
+        if (v && ![v boolValue]) [off addObject:names[k]];
+    }
+    MFPrefSetBool(@"autocorrectAsked", YES);
+    if (!off.count) return;
+    MFShowAlert(@"Auto-Correction is off",
+                [NSString stringWithFormat:@"%@ %@ off in Settings > General > Keyboard, so the keyboard won't fix your words. Turn %@ on?",
+                 [off componentsJoinedByString:@", "], off.count == 1 ? @"is" : @"are", off.count == 1 ? @"it" : @"them"],
+                @"Turn On", ^{
+        TIPreferencesController *t2 = MFTIPrefs();
+        for (NSString *k in MFACKeys()) [t2 setValue:@YES forPreferenceKey:k];
+        if ([t2 respondsToSelector:@selector(synchronizePreferences)]) [t2 synchronizePreferences];
+    });
+}
 
 // Turning Key Haptics on buzzes once (the same pulse keys use), so it's easy to tell
 // whether the phone can vibrate at all (Settings > General > Accessibility > Vibration).
@@ -724,8 +764,12 @@ static void MFPrefsChanged(CFNotificationCenterRef center, void *observer, CFStr
     BOOL hapticsOn = MFPrefBool(@"keyHaptics", YES);
     BOOL justTurnedOn = hapticsOn && !mfHapticsWasOn;
     mfHapticsWasOn = hapticsOn;
+    BOOL acOn = MFPrefBool(@"betterAutocorrect", YES);
+    BOOL acJustOn = acOn && !mfBetterACWasOn;
+    mfBetterACWasOn = acOn;
     dispatch_async(dispatch_get_main_queue(), ^{
         if (justTurnedOn) MFTestBuzz();
+        if (acJustOn) MFCheckAutocorrect(YES);
         MFUpdateOverlay();
         [mfIconCache removeAllObjects];
 
@@ -751,6 +795,9 @@ static void MFPrefsChanged(CFNotificationCenterRef center, void *observer, CFStr
         MFLoadPrefs();
         mfLaunchSignature = MFRespringSignature();
         mfHapticsWasOn = MFPrefBool(@"keyHaptics", YES);
+        mfBetterACWasOn = MFPrefBool(@"betterAutocorrect", YES);
+        // A little after SpringBoard is up, check the system auto-correction switches (asks once).
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(12 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ MFCheckAutocorrect(NO); });
         mfNative = mfEnabled && MFPrefBool(@"nativeGestures", YES);
         mfIconCache = [NSCache new];
 

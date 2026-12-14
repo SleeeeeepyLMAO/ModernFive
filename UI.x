@@ -474,6 +474,70 @@ static void MFInstallKeyHaptics(void) {
     MFHookIfPresent(star, @selector(touchDownWithKey:withTouchInfo:atPoint:executionContext:), (void *)hk_touchDown4, (void **)&orig_touchDown4);
 }
 
+#pragma mark - Better Auto-Correction
+// Many apps switch auto-correction off for their text boxes. This turns it back on
+// (with spell check) in boxes meant for normal writing. It stays off for passwords,
+// emails, web addresses, numbers, and boxes that don't capitalise (usernames, code,
+// terminals), where correcting words would get in the way.
+static BOOL mfBetterAC;
+
+static BOOL MFWantsCorrection(id f) {
+    if ([f respondsToSelector:@selector(isSecureTextEntry)] && [f isSecureTextEntry]) return NO;
+    if ([f respondsToSelector:@selector(keyboardType)]) {
+        UIKeyboardType kt = [f keyboardType];
+        if (kt != UIKeyboardTypeDefault && kt != UIKeyboardTypeASCIICapable && kt != UIKeyboardTypeTwitter) return NO;
+    }
+    if ([f respondsToSelector:@selector(autocapitalizationType)] && [f autocapitalizationType] == UITextAutocapitalizationTypeNone) return NO;
+    if ([f respondsToSelector:@selector(textContentType)]) {
+        NSString *ct = [f textContentType];
+        if (ct.length && ([ct rangeOfString:@"password" options:NSCaseInsensitiveSearch].location != NSNotFound
+            || [ct rangeOfString:@"username" options:NSCaseInsensitiveSearch].location != NSNotFound
+            || [ct rangeOfString:@"email" options:NSCaseInsensitiveSearch].location != NSNotFound
+            || [ct rangeOfString:@"url" options:NSCaseInsensitiveSearch].location != NSNotFound
+            || [ct rangeOfString:@"code" options:NSCaseInsensitiveSearch].location != NSNotFound)) return NO;
+    }
+    return YES;
+}
+
+%group BetterAutocorrect
+%hook UITextField
+- (UITextAutocorrectionType)autocorrectionType {
+    UITextAutocorrectionType t = %orig;
+    return (t == UITextAutocorrectionTypeNo && MFWantsCorrection(self)) ? UITextAutocorrectionTypeYes : t;
+}
+- (UITextSpellCheckingType)spellCheckingType {
+    UITextSpellCheckingType t = %orig;
+    return (t == UITextSpellCheckingTypeNo && MFWantsCorrection(self)) ? UITextSpellCheckingTypeYes : t;
+}
+%end
+%hook UITextView
+- (UITextAutocorrectionType)autocorrectionType {
+    UITextAutocorrectionType t = %orig;
+    return (t == UITextAutocorrectionTypeNo && MFWantsCorrection(self)) ? UITextAutocorrectionTypeYes : t;
+}
+- (UITextSpellCheckingType)spellCheckingType {
+    UITextSpellCheckingType t = %orig;
+    return (t == UITextSpellCheckingTypeNo && MFWantsCorrection(self)) ? UITextSpellCheckingTypeYes : t;
+}
+%end
+%end
+
+// The system switches (Settings > General > Keyboard), read the way iOS 12's own
+// keyboard reads them (TextInput's TIPreferencesController).
+@interface TIPreferencesController : NSObject
++ (instancetype)sharedPreferencesController;
+- (id)valueForPreferenceKey:(NSString *)key;
+@end
+static NSString *MFKeyboardPref(NSString *key) {
+    Class c = objc_getClass("TIPreferencesController");
+    if (!c) return @"?";
+    TIPreferencesController *tc = [c sharedPreferencesController];
+    if (![tc respondsToSelector:@selector(valueForPreferenceKey:)]) return @"?";
+    id v = [tc valueForPreferenceKey:key];
+    if (!v) return @"default";
+    return [v boolValue] ? @"on" : @"OFF";
+}
+
 #pragma mark - "mfdiag" keyboard report
 // Type mfdiag in any text field: an alert shows what the keyboard hooks did in this app.
 @interface UIKeyboardImpl : UIView
@@ -483,9 +547,10 @@ static NSMutableString *mfTyped;
 
 static void MFShowKeyboardReport(void) {
     NSString *msg = [NSString stringWithFormat:
-        @"App: %@\niOS %@\nBigger Keys: %@  Haptics: %@\n\nRender factories: %@\ntraitsForKey: %ld\ncacheKey: %ld\n\ngrown: %ld\ntoo big: %ld\nempty: %ld\n\nKey before:\n%@\n\nKey after:\n%@",
+        @"App: %@\niOS %@\nBigger Keys: %@  Haptics: %@\nAuto-Correction: %@  Predictive: %@  Spelling: %@  Boost: %@\n\nRender factories: %@\ntraitsForKey: %ld\ncacheKey: %ld\n\ngrown: %ld\ntoo big: %ld\nempty: %ld\n\nKey before:\n%@\n\nKey after:\n%@",
         [[NSProcessInfo processInfo] processName], [UIDevice currentDevice].systemVersion,
         mfBigKeys ? @"on" : @"off", mfKeyHaptics ? @"on" : @"off",
+        MFKeyboardPref(@"KeyboardAutocorrection"), MFKeyboardPref(@"KeyboardPrediction"), MFKeyboardPref(@"KeyboardCheckSpelling"), mfBetterAC ? @"on" : @"off",
         [[mfDiagFactories allObjects] componentsJoinedByString:@", "] ?: @"none",
         mfDiagTraits, mfDiagCacheKeys, mfDiagGrown, mfDiagTooBig, mfDiagEmpty,
         mfDiagSample ?: @"none", mfDiagAfter ?: @"none"];
@@ -549,6 +614,8 @@ static void MFShowKeyboardReport(void) {
         if (mfBigKeys && %c(UIKBRenderFactory) && [%c(UIKBRenderFactory) instancesRespondToSelector:@selector(traitsForKey:onKeyplane:)])
             %init(BiggerKeys);
         if (mfKeyHaptics) MFInstallKeyHaptics();
+        mfBetterAC = MFPrefBool(@"betterAutocorrect", YES);
+        if (mfBetterAC) %init(BetterAutocorrect);
         if (%c(UIKeyboardImpl) && [%c(UIKeyboardImpl) instancesRespondToSelector:@selector(insertText:)]) %init(KeyboardReport);
     }
 }
