@@ -56,6 +56,7 @@ static BOOL mfHideLabels;
 static BOOL mfCustomIcons;
 static BOOL mfKeepAlive;
 static BOOL mfAutoReconnect;
+static BOOL mfHotspotOnly;
 static BOOL mfEmergencySwitch;
 
 // Settings that only apply after a respring (they're read when a process starts).
@@ -82,6 +83,7 @@ static void MFLoadPrefs(void) {
     mfCustomIcons   = mfEnabled && MFPrefBool(@"customIcons", YES);
     mfKeepAlive     = mfEnabled && MFPrefBool(@"keepAlive", YES);
     mfAutoReconnect = mfEnabled && MFPrefBool(@"autoReconnect", YES);
+    mfHotspotOnly   = MFPrefBool(@"hotspotOnly", YES);
     mfEmergencySwitch = MFPrefBool(@"emergencySwitch", YES); // works even while disabled
 }
 
@@ -304,7 +306,7 @@ static void MFUpdateOverlay(void) {
 - (void)applicationDidFinishLaunching:(id)application {
     %orig;
     MFUpdateOverlay();
-    MFKeepAliveConfigure(mfKeepAlive, mfAutoReconnect);
+    MFKeepAliveConfigure(mfKeepAlive, mfAutoReconnect, mfHotspotOnly);
     if (mfTripped) {
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(4 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
             MFShowAlert(@"ModernFive is off",
@@ -613,7 +615,7 @@ static void MFPrefsChanged(CFNotificationCenterRef center, void *observer, CFStr
                         @"Respring", ^{ MFRespring(); });
         }
     });
-    MFKeepAliveConfigure(mfKeepAlive, mfAutoReconnect);
+    MFKeepAliveConfigure(mfKeepAlive, mfAutoReconnect, mfHotspotOnly);
 }
 
 %ctor {

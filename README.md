@@ -30,7 +30,7 @@ crashes; holding Volume Up does nothing on Freya's Tweak Injector.
 | Modern status bar | `UIStatusBar_Modern` + `_UIStatusBarVisualProvider_Split58` | app relaunch |
 | Hide icon labels | `SBIconView._labelView` | live |
 | Custom icons | `SBIcon getIconImage:` / `generateIconImage:` from `/var/mobile/Library/ModernFive/Icons/<bundle id>.png` | respring |
-| Hotspot keep-alive | Power assertion so Wi-Fi stays awake when locked, DNS packet to the hotspot (172.20.10.1) every 20s, auto-rejoin via `SBWiFiManager` | live |
+| Hotspot keep-alive | Power assertion so Wi-Fi stays awake when locked, DNS packet to the hotspot (172.20.10.1) every 20s, auto-rejoin via `SBWiFiManager`. "Only on iPhone Hotspot" (default) uses `SBWiFiManager isAssociatedToIOSHotspot` so ordinary Wi-Fi sleeps normally | live |
 | Classic mode | When iPhone X Mode is off: ModernFive's own home bar overlay, swipe-up-home via the Control Center grabber tongue, top-right Control Center via the cover sheet gesture, lifted floating dock | respring |
 
 ModernFive offers a respring when a setting that needs one changes.
@@ -57,6 +57,7 @@ and LittleXS (binksalex / Ryan Nair).
 
 ## Changelog
 
+* **0.2.2** – Hotspot keep-alive only keeps the phone awake on an iPhone/iPad hotspot (setting), saving battery elsewhere.
 * **0.2.1** – Alerts dismiss themselves after 20 seconds; crash guard needs 4 quick restarts.
 * **0.2.0** – iPhone X Mode: Apple's own gestures, home bar, app switcher, Control
   Center from the top-right, with the physical buttons kept working. Bottom space

@@ -14,6 +14,8 @@
 + (instancetype)sharedInstance;
 - (BOOL)wiFiEnabled;
 - (void)setWiFiEnabled:(BOOL)enabled;
+- (BOOL)isAssociated;
+- (BOOL)isAssociatedToIOSHotspot;
 @end
 
 // IOKit power assertions, loaded at runtime so we don't need to link IOKit
@@ -26,12 +28,15 @@ static const NSTimeInterval kPingInterval       = 20.0;   // seconds between kee
 static const int            kMissesBeforeRejoin = 2;      // ~40s without an IP before rejoining
 static const NSTimeInterval kMinRejoinGap       = 180.0;  // don't toggle Wi-Fi more than every 3 min
 static const NSTimeInterval kBackoffRejoinGap   = 900.0;  // after 5 failed rejoins, wait 15 min
+static const NSTimeInterval kHotspotGrace       = 600.0;  // keep trying 10 min after leaving the hotspot
 
 static dispatch_queue_t  gQueue;
 static dispatch_source_t gTimer;
 static MFAssertionID     gAssertion;
 static BOOL              gHasAssertion;
 static BOOL              gAutoReconnect;
+static BOOL              gHotspotOnly;
+static CFAbsoluteTime    gLastOnHotspot;   // last time we saw an iPhone hotspot
 static BOOL              gHadWiFi;         // only rejoin if we were connected this session
 static int               gMisses;
 static int               gFailedRejoins;
@@ -107,6 +112,24 @@ static void MFSendKeepAlive(in_addr_t myAddress) {
     close(s);
 }
 
+
+// Asks SpringBoard's Wi-Fi manager (main thread) whether we're on an iPhone/iPad
+// Personal Hotspot. Falls back to the hotspot's fixed subnet (172.20.10.0/28).
+static BOOL MFOnIOSHotspot(in_addr_t addr) {
+    __block BOOL onHotspot = NO;
+    __block BOOL answered = NO;
+    dispatch_sync(dispatch_get_main_queue(), ^{
+        Class cls = NSClassFromString(@"SBWiFiManager");
+        SBWiFiManager *m = [cls respondsToSelector:@selector(sharedInstance)] ? [cls sharedInstance] : nil;
+        if ([m respondsToSelector:@selector(isAssociatedToIOSHotspot)]) {
+            onHotspot = [m isAssociatedToIOSHotspot];
+            answered = YES;
+        }
+    });
+    if (!answered && addr) onHotspot = (ntohl(addr) & 0xFFFFFFF0) == 0xAC140A00;
+    return onHotspot;
+}
+
 static void MFRejoinWiFi(void) {
     dispatch_async(dispatch_get_main_queue(), ^{
         Class cls = NSClassFromString(@"SBWiFiManager");
@@ -127,17 +150,29 @@ static void MFRejoinWiFi(void) {
 
 static void MFTick(void) {
     in_addr_t addr = MFWiFiAddress();
+    CFAbsoluteTime now = CFAbsoluteTimeGetCurrent();
+
     if (addr) {
+        BOOL onHotspot = MFOnIOSHotspot(addr);
+        if (onHotspot) gLastOnHotspot = now;
+        BOOL care = !gHotspotOnly || onHotspot;
+        MFHoldAssertion(care);
+        if (!care) return;          // ordinary Wi-Fi with "hotspot only": let iOS save battery
         gHadWiFi = YES;
         gMisses = 0;
         gFailedRejoins = 0;
         MFSendKeepAlive(addr);
         return;
     }
+
+    // Not connected. With "hotspot only", stay awake to rejoin for 10 minutes
+    // after the hotspot was last seen, then give up and let the phone sleep.
+    BOOL recentlyOnHotspot = (now - gLastOnHotspot) < kHotspotGrace;
+    MFHoldAssertion(!gHotspotOnly || recentlyOnHotspot);
     if (!gAutoReconnect || !gHadWiFi) return;
+    if (gHotspotOnly && !recentlyOnHotspot) return;
     if (++gMisses < kMissesBeforeRejoin) return;
 
-    CFAbsoluteTime now = CFAbsoluteTimeGetCurrent();
     NSTimeInterval gap = (gFailedRejoins >= 5) ? kBackoffRejoinGap : kMinRejoinGap;
     if (now - gLastRejoin < gap) return;
     gLastRejoin = now;
@@ -145,20 +180,20 @@ static void MFTick(void) {
     MFRejoinWiFi();
 }
 
-void MFKeepAliveConfigure(BOOL enabled, BOOL autoReconnect) {
+void MFKeepAliveConfigure(BOOL enabled, BOOL autoReconnect, BOOL hotspotOnly) {
     static dispatch_once_t once;
     dispatch_once(&once, ^{
         gQueue = dispatch_queue_create("com.sleeeeeepylmao.modernfive.keepalive", DISPATCH_QUEUE_SERIAL);
     });
     dispatch_async(gQueue, ^{
         gAutoReconnect = autoReconnect;
+        gHotspotOnly = hotspotOnly;
         if (enabled && !gTimer) {
             gTimer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, gQueue);
             dispatch_source_set_timer(gTimer, dispatch_time(DISPATCH_TIME_NOW, 0),
                                       (uint64_t)(kPingInterval * NSEC_PER_SEC), 2 * NSEC_PER_SEC);
             dispatch_source_set_event_handler(gTimer, ^{ MFTick(); });
             dispatch_resume(gTimer);
-            MFHoldAssertion(YES);
             NSLog(@"[ModernFive] keep-alive on");
         } else if (!enabled && gTimer) {
             dispatch_source_cancel(gTimer);
